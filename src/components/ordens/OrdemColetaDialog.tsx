@@ -88,6 +88,17 @@ export function OrdemColetaDialog({ form, embarcadores, salvando, onChange, onSa
           </div>
 
           <div className="space-y-2">
+            <Label htmlFor="coleta-tipo">Tipo da carga (SM)</Label>
+            <Select value={form.tipo_percurso || undefined} onValueChange={(v) => update({ tipo_percurso: v as "T1" | "T2" })}>
+              <SelectTrigger id="coleta-tipo" aria-label="Tipo da carga"><SelectValue placeholder="T1 ou T2" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="T1">T1 — direto ao cliente (1 entrega)</SelectItem>
+                <SelectItem value="T2">T2 — até o CD Ebenezer</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
             <Label htmlFor="coleta-status">Status</Label>
             <Select
               value={form.status}

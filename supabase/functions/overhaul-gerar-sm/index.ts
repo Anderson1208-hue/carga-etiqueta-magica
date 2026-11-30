@@ -14,6 +14,9 @@ const ORIGEM = { id: 4943370, lat: -22.8613074176, lng: -43.2492269325, descrica
 
 const json = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+// Pandurata Extrema (shipper address from its authorized CT-e) is the collection-order origin.
+const PANDURATA = { cnpj: '70940994008277', razao: 'PANDURATA ALIMENTOS LTDA EXTREMA', logradouro: 'ROD BR 381 FERNAO DIAS KM 937.2', numero: '', bairro: 'DISTRITO INDUSTRIAL ROSEIRA', cidade: 'EXTREMA', uf: 'MG', cep: '37646909' };
+const BodyColeta = z.object({ ordem_coleta_id: z.string().uuid() }).strict();
 const Body = z.object({
   veiculo_id: z.string().uuid(),
   cnpjs_ordenados: z.array(z.string().min(11)).min(1).max(60),
@@ -133,12 +136,33 @@ async function cadastrarReferencia(admin: any, portal: Portal, cnpj: string, nfs
     lat = geo.lat;
     lng = geo.lng;
   }
+  await cadastrarLocal(portal, { cnpj, razao: dest.razao_social || nf?.dest_razao_social || '', logradouro: nf?.dest_logradouro, numero: nf?.dest_numero, bairro: nf?.dest_bairro, cidade: nf?.dest_cidade, uf: nf?.dest_uf, lat, lng });
+}
+
+// T1 customer: portal gives only name + CEP; require a unique match in our register, never guess.
+async function clientePorNomeCep(admin: any, nome: string, cep: string): Promise<string> {
+  const { data } = await admin.from('destinatario_enderecos').select('destinatarios!inner(cnpj_cpf, razao_social)').eq('cep', cep).eq('ativo', true).limit(50);
+  const alvo = semAcento(nome).replace(/[^A-Z0-9 ]/g, '').trim();
+  const cnpjs = new Set<string>();
+  for (const r of data ?? []) {
+    const rz = semAcento((r as any).destinatarios?.razao_social || '').replace(/[^A-Z0-9 ]/g, '').trim();
+    if (alvo && rz && (rz.startsWith(alvo) || alvo.startsWith(rz))) cnpjs.add(String((r as any).destinatarios.cnpj_cpf || '').replace(/\D/g, ''));
+  }
+  if (cnpjs.size !== 1) throw new Error(`Cliente "${nome}" CEP ${cep}: ${cnpjs.size ? 'mais de um cadastro encontrado' : 'não encontrado no cadastro de clientes'}; confira o cadastro`);
+  return [...cnpjs][0];
+}
+
+type Local = { cnpj: string; razao: string; logradouro?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; uf?: string | null; lat: number; lng: number };
+async function cadastrarLocal(portal: Portal, l: Local) {
+  const cnpj = l.cnpj;
+  const nf = { dest_logradouro: l.logradouro, dest_numero: l.numero, dest_bairro: l.bairro, dest_cidade: l.cidade, dest_uf: l.uf };
+  const lat = l.lat; const lng = l.lng;
   const cidadeNome = semAcento(nf?.dest_cidade || 'RIO DE JANEIRO');
   const uf = semAcento(nf?.dest_uf || 'RJ');
   const cidades = (await portal.jsonData('cidade/getjsondata', cidadeNome, 20, 'cidade')).data ?? [];
   const cidade = cidades.find((c: any) => semAcento(c.cidade) === `${cidadeNome} - ${uf}`);
   if (!cidade) throw new Error(`Cidade "${cidadeNome}/${uf}" não encontrada no portal Overhaul`);
-  const razao = semAcento(dest.razao_social || nf?.dest_razao_social || '').replace(/["']/g, '');
+  const razao = semAcento(l.razao || '').replace(/["']/g, '');
   const bairro = semAcento(nf?.dest_bairro || '');
   const descricao = `${cnpj} ${razao}${bairro ? ` - ${bairro}` : ''}`.slice(0, 120);
   const endereco = [nf?.dest_logradouro, nf?.dest_numero, nf?.dest_bairro, nf?.dest_cidade, nf?.dest_uf].filter(Boolean).join(', ');
@@ -171,46 +195,76 @@ Deno.serve(async (req) => {
       return json({ status: 'falha', acesso: false, erro: String((e as Error)?.message ?? e).slice(0, 300) });
     }
   }
-  const parsed = Body.safeParse(body);
-  if (!parsed.success) return json({ mensagem: 'Dados inválidos' }, 400);
-  const { veiculo_id } = parsed.data;
-  const cnpjs = parsed.data.cnpjs_ordenados.map((c) => c.replace(/\D/g, ''));
   const { data: u } = await admin.auth.getUser(req.headers.get('Authorization')!.replace(/^Bearer\s+/i, ''));
-
-  const { data: veic } = await admin.from('veiculos').select('id, placa, motorista, data, status').eq('id', veiculo_id).maybeSingle();
-  if (!veic) return json({ mensagem: 'Veículo não encontrado' }, 404);
-  const placa = normalizarPlaca(veic.placa);
+  const coleta = BodyColeta.safeParse(body);
+  const parsed = Body.safeParse(body);
+  if (!coleta.success && !parsed.success) return json({ mensagem: 'Dados inválidos' }, 400);
+  let placa = ''; let dataRota = ''; let nomeMot = ''; let cpfOrdem = ''; let tipo: 'T1' | 'T2' | null = null;
+  let entregaT1: { nome: string; cep: string } | null = null; let valorColeta = 0;
+  let veiculo_id = ''; let cnpjs: string[] = [];
+  let tabela = 'overhaul_sm';
+  let registro: Record<string, unknown>;
+  if (coleta.success) {
+    const { data: o } = await admin.from('ordens_coleta').select('id, placa, motorista, cpf_motorista, data_coleta, status, tipo_percurso').eq('id', coleta.data.ordem_coleta_id).maybeSingle();
+    if (!o) return json({ mensagem: 'Ordem de coleta não encontrada' }, 404);
+    if (o.status === 'cancelada') return json({ mensagem: 'Ordem de coleta cancelada' }, 400);
+    if (o.tipo_percurso !== 'T1' && o.tipo_percurso !== 'T2') return json({ mensagem: 'Informe se a carga é T1 ou T2 na ordem de coleta' }, 400);
+    tipo = o.tipo_percurso;
+    placa = normalizarPlaca(o.placa || ''); dataRota = o.data_coleta; nomeMot = (o.motorista || '').trim(); cpfOrdem = (o.cpf_motorista || '').replace(/\D/g, '');
+    if (!placa) return json({ mensagem: 'Ordem sem placa do cavalo' }, 400);
+    const { data: carga } = await admin.from('pandurata_otm_cargas').select('valor_mercadoria, paradas').eq('ordem_coleta_id', o.id).maybeSingle();
+    if (!carga) return json({ mensagem: 'Ordem sem carga Pandurata vinculada' }, 400);
+    valorColeta = Number(carga.valor_mercadoria || 0);
+    const entregas = ((carga.paradas as any[]) ?? []).filter((p) => String(p.tipo || '').toUpperCase() === 'ENTREGA');
+    if (tipo === 'T1') {
+      // T1 = one delivery straight to the customer; more than one delivery is T2 (distribution from our CD).
+      if (entregas.length !== 1) return json({ mensagem: `A carga tem ${entregas.length} entregas no portal; com mais de uma entrega ela é T2` }, 400);
+      entregaT1 = { nome: String(entregas[0].nome || ''), cep: (String(entregas[0].local || '').match(/(\d{8})\s*$/)?.[1]) ?? '' };
+      if (!entregaT1.cep) return json({ mensagem: 'Entrega sem CEP no portal' }, 400);
+    }
+    tabela = 'overhaul_sm_coleta';
+    registro = { ordem_coleta_id: o.id, placa, data_rota: dataRota, tipo_percurso: tipo, status: 'gerando', criado_por: u.user?.id ?? null };
+  } else {
+    veiculo_id = parsed.data!.veiculo_id;
+    cnpjs = parsed.data!.cnpjs_ordenados.map((c) => c.replace(/\D/g, ''));
+    const { data: veic } = await admin.from('veiculos').select('id, placa, motorista, data, status').eq('id', veiculo_id).maybeSingle();
+    if (!veic) return json({ mensagem: 'Veículo não encontrado' }, 404);
+    if (veic.status === 'cancelado') return json({ mensagem: 'Roteirização cancelada' }, 400);
+    placa = normalizarPlaca(veic.placa); dataRota = veic.data; nomeMot = (veic.motorista || '').trim();
+    registro = { veiculo_id, placa, data_rota: veic.data, status: 'gerando', criado_por: u.user?.id ?? null };
+  }
   if (!placaRastreada(placa)) return json({ mensagem: `Placa ${placa} não está na lista de rastreados` }, 400);
-  if (veic.status === 'cancelado') return json({ mensagem: 'Roteirização cancelada' }, 400);
 
-  const { data: reg, error: regErr } = await admin.from('overhaul_sm')
-    .insert({ veiculo_id, placa, data_rota: veic.data, status: 'gerando', criado_por: u.user?.id ?? null })
-    .select('id').single();
+  const { data: reg, error: regErr } = await admin.from(tabela).insert(registro).select('id').single();
   if (regErr) return json({ mensagem: 'Já existe uma SM sendo gerada para esta placa' }, 409);
 
   const detalhes: Record<string, unknown> = {};
   const finalizar = async (valores: Record<string, unknown>) => {
-    await admin.from('overhaul_sm').update({ ...valores, detalhes, updated_at: new Date().toISOString() }).eq('id', reg.id);
+    await admin.from(tabela).update({ ...valores, detalhes, updated_at: new Date().toISOString() }).eq('id', reg.id);
   };
 
   try {
     // NFs and order
+    let nfs: any[] = [];
+    let valor = valorColeta;
+    if (!tipo) {
     const { data: vnfs, error } = await admin.from('veiculo_nfs')
       .select('notas_fiscais!inner(numero_nf, cnpj_destinatario, valor_nf, dest_razao_social, dest_logradouro, dest_numero, dest_bairro, dest_cidade, dest_uf, dest_cep)').eq('veiculo_id', veiculo_id).limit(2000);
     if (error) throw new Error('Falha ao ler as notas do veículo');
-    const nfs = (vnfs ?? []).map((v: any) => v.notas_fiscais);
+    nfs = (vnfs ?? []).map((v: any) => v.notas_fiscais);
     if (!nfs.length) throw new Error('Veículo sem notas roteirizadas');
     const doVeiculo = new Set(nfs.map((n: any) => String(n.cnpj_destinatario || '').replace(/\D/g, '')));
     if (new Set(cnpjs).size !== cnpjs.length || cnpjs.length !== doVeiculo.size || cnpjs.some((c) => !doVeiculo.has(c))) {
       throw new Error('Lista de entregas diferente das notas do veículo; atualize a tela e tente de novo');
     }
-    const valor = nfs.reduce((s: number, n: any) => s + Number(n.valor_nf || 0), 0);
+    valor = nfs.reduce((s: number, n: any) => s + Number(n.valor_nf || 0), 0);
     detalhes.nfs = nfs.map((n: any) => n.numero_nf);
+    }
     detalhes.valor = valor;
 
     const portal = new Portal();
     await portal.login();
-    const dBR = dataBR(veic.data);
+    const dBR = dataBR(dataRota);
 
     // Existing SMs of the vehicle
     const sms = ((await portal.jsonData('solicitacaomonitoramento/getjsondata', placa, 100)).data ?? [])
@@ -247,11 +301,10 @@ Deno.serve(async (req) => {
     if (!modelo || !copia || !veiculos || !terminais) throw new Error('Não foi possível ler nenhuma SM anterior da placa no portal');
     const vei = JSON.parse(veiculos)[0];
 
-    const nomeMot = (veic.motorista || '').trim();
-    if (!nomeMot) throw new Error('Veículo sem motorista na roteirização');
+    if (!nomeMot) throw new Error(tipo ? 'Ordem de coleta sem motorista' : 'Veículo sem motorista na roteirização');
     const { data: cad } = await admin.from('motoristas').select('nome, cpf, telefone').ilike('nome', `${nomeMot}%`).eq('ativo', true).limit(5);
     const cadUnico = cad?.length === 1 ? cad[0] : null;
-    const cpf = (cadUnico?.cpf || '').replace(/\D/g, '');
+    const cpf = cpfOrdem.length === 11 ? cpfOrdem : (cadUnico?.cpf || '').replace(/\D/g, '');
     let candidatos: any[] = [];
     if (cpf.length === 11) candidatos = ((await portal.jsonData('motorista/getjsondata', cpf, 10, 'nome')).data ?? []).filter((m: any) => String(m.cpf || '').replace(/\D/g, '') === cpf);
     if (!candidatos.length) candidatos = ((await portal.jsonData('motorista/getjsondata', nomeMot, 20, 'nome')).data ?? []).filter((m: any) => motoristaConfere(nomeMot, m.nome));
@@ -301,6 +354,32 @@ Deno.serve(async (req) => {
       const r = (await portal.jsonData('referencia/getjsondata', c)).data ?? [];
       return r.filter((x: any) => String(x.descricao || '').replace(/\D/g, '').startsWith(c))[0] ?? null;
     };
+    let origem = { id: ORIGEM.id, lat: ORIGEM.lat, lng: ORIGEM.lng };
+    if (tipo) {
+      // Collection order: origin Pandurata Extrema; T1 -> its single customer, T2 -> Ebenezer CD.
+      let pref = await buscarRef(PANDURATA.cnpj);
+      if (!pref) {
+        const geo = await geocodificarEndereco([PANDURATA.logradouro, PANDURATA.cidade, PANDURATA.uf])
+          ?? await geocodificarEndereco([PANDURATA.bairro, PANDURATA.cidade, PANDURATA.uf])
+          ?? await geocodificarEndereco([PANDURATA.cidade, PANDURATA.uf]);
+        if (!geo) throw new Error('Não foi possível localizar a Pandurata Extrema no mapa');
+        await cadastrarLocal(portal, { ...PANDURATA, ...geo });
+        pref = await buscarRef(PANDURATA.cnpj);
+        if (!pref) throw new Error('Portal não confirmou o cadastro da Pandurata Extrema');
+        cadastrados.push(PANDURATA.cnpj);
+      }
+      origem = { id: pref.id, lat: pref.latitude, lng: pref.longitude };
+      if (tipo === 'T2') refes.push({ id: ORIGEM.id, descricao: ORIGEM.descricao, lat: ORIGEM.lat, lng: ORIGEM.lng, raio: 300 });
+      else {
+        const cnpj = await clientePorNomeCep(admin, entregaT1!.nome, entregaT1!.cep);
+        cnpjs = [cnpj];
+        const { data: ends } = await admin.from('destinatario_enderecos').select('logradouro, numero, bairro, cidade, uf, cep, destinatarios!inner(cnpj_cpf, razao_social)')
+          .eq('cep', entregaT1!.cep).limit(20);
+        const e = (ends ?? []).find((x: any) => String(x.destinatarios?.cnpj_cpf || '').replace(/\D/g, '') === cnpj) as any;
+        nfs = [{ cnpj_destinatario: cnpj, dest_razao_social: e?.destinatarios?.razao_social, dest_logradouro: e?.logradouro, dest_numero: e?.numero, dest_bairro: e?.bairro, dest_cidade: e?.cidade, dest_uf: e?.uf }];
+        detalhes.cliente_t1 = cnpj;
+      }
+    }
     for (const c of cnpjs) {
       let ref = await buscarRef(c);
       if (!ref) {
@@ -313,10 +392,11 @@ Deno.serve(async (req) => {
     }
     detalhes.clientes_cadastrados = cadastrados;
     const destino = refes[refes.length - 1];
+    if (!destino) throw new Error('SM sem destino');
     const paradas = refes.slice(0, -1);
 
     // Route: reuse an identical one with the same name, else create
-    const descricao = `TLM SM ${placa} ${dBR}`;
+    const descricao = `TLM SM ${tipo ? `${tipo} ` : ''}${placa} ${dBR}`;
     const refeIds = refes.map((r) => r.id);
     const lerPontos = async (rotaId: number) => {
       const r = await portal.req('solicitacaomonitoramento/getdadosrota', { xhr: true, query: { rotaId: String(rotaId), transportador: '4981162', embarcador: '' } });
@@ -326,16 +406,16 @@ Deno.serve(async (req) => {
     let dadosRota: { rotaDistancia: string; pontos: PontoRota[] } | null = null;
     for (const rr of ((await portal.jsonData('rota/getjsondata', descricao, 20)).data ?? []).filter((x: any) => String(x.descricao).startsWith(descricao) && x.ativo === 'A')) {
       const d = await lerPontos(rr.id);
-      if (!conferirRota(d.pontos, ORIGEM.id, refeIds)) { rotaId = rr.id; dadosRota = d; break; }
+      if (!conferirRota(d.pontos, origem.id, refeIds)) { rotaId = rr.id; dadosRota = d; break; }
     }
     if (!rotaId) {
-      const pts: [number, number][] = [[ORIGEM.lat, ORIGEM.lng], ...refes.map((r) => [r.lat, r.lng] as [number, number])];
+      const pts: [number, number][] = [[origem.lat, origem.lng], ...refes.map((r) => [r.lat, r.lng] as [number, number])];
       const { km, coords } = await osrm(pts);
       const nome = `${descricao} ${new Date().toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}`;
       const linhas = paradas.map((p, i) => [i + 2, p.descricao, String(p.lat), String(p.lng), 'ENTREGA', '', '', '', String(p.id), '', '3', '', '']);
       const form: Record<string, string> = {
         pontosArrastados: JSON.stringify(pts.map(([lat, lng]) => ({ lat, lng }))), descricao: nome,
-        pontoOrigem: String(ORIGEM.id), areaOrigem: '', latitudeOrigem: String(ORIGEM.lat), longitudeOrigem: String(ORIGEM.lng),
+        pontoOrigem: String(origem.id), areaOrigem: '', latitudeOrigem: String(origem.lat), longitudeOrigem: String(origem.lng),
         previsaoChegadaOrigem: '', previsaoSaidaOrigem: '',
         pontoDestino: String(destino.id), areaDestino: '', latitudeDestino: String(destino.lat), longitudeDestino: String(destino.lng),
         previsaoChegadaDestino: '', previsaoSaidaDestino: '', distancia: km.toFixed(2), ativo: 'A', identificador: '',
@@ -351,7 +431,7 @@ Deno.serve(async (req) => {
       if (!nova) throw new Error('Portal não confirmou o cadastro da rota');
       rotaId = nova.id;
       dadosRota = await lerPontos(nova.id);
-      const erroRota = conferirRota(dadosRota.pontos, ORIGEM.id, refeIds);
+      const erroRota = conferirRota(dadosRota.pontos, origem.id, refeIds);
       if (erroRota) throw new Error(`Rota ${nova.id} salva com problema: ${erroRota}`);
     }
     detalhes.rota_id = rotaId;
@@ -363,7 +443,7 @@ Deno.serve(async (req) => {
       previsaoInicio: `${dBR} 06:00`, previsaoFim: `${dBR} 23:55`, viag_previsao_fim_alterada_manual: '0',
       roteirizarAutomatico: 'N', semRota: 'N', rota: String(rotaId),
       latOrigem: '', lngOrigem: '', latDestino: '', lngDestino: '', codigoOrigem: '', codigoDestino: '',
-      descricaoOrigem: '', descricaoDestino: '', origem: String(ORIGEM.id), destino: String(destino.id), raioDestino: String(destino.raio ?? 300),
+      descricaoOrigem: '', descricaoDestino: '', origem: String(origem.id), destino: String(destino.id), raioDestino: String(destino.raio ?? 300),
       distancia: valorBR(Number(dadosRota!.rotaDistancia) || 0), valorMercEspecifica: valorBR(valor), valorCarga: valorBR(valor),
       dadosSolMonitoraMotoristas: motoristas, dadosSolMonitoraVeiculos: veiculos, dadosSolMonitoraTerminais: terminais,
       dadosSolMonitoraLocais: JSON.stringify(locaisDaRota(dadosRota!.pontos)), dadosSolMonitoraEventos: '[]',

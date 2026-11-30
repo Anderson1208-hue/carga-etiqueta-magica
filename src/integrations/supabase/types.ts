@@ -3825,6 +3825,7 @@ export type Database = {
           placa_carreta_2: string | null
           status: string
           telefone: string | null
+          tipo_percurso: string | null
           uf: string | null
           updated_at: string
           volume_liquido_m3: number | null
@@ -3855,6 +3856,7 @@ export type Database = {
           placa_carreta_2?: string | null
           status?: string
           telefone?: string | null
+          tipo_percurso?: string | null
           uf?: string | null
           updated_at?: string
           volume_liquido_m3?: number | null
@@ -3885,6 +3887,7 @@ export type Database = {
           placa_carreta_2?: string | null
           status?: string
           telefone?: string | null
+          tipo_percurso?: string | null
           uf?: string | null
           updated_at?: string
           volume_liquido_m3?: number | null
@@ -3944,6 +3947,62 @@ export type Database = {
           veiculo_id?: string
         }
         Relationships: []
+      }
+      overhaul_sm_coleta: {
+        Row: {
+          created_at: string
+          criado_por: string | null
+          data_rota: string
+          detalhes: Json | null
+          erro: string | null
+          id: string
+          ordem_coleta_id: string
+          placa: string
+          rota_portal_id: string | null
+          sm_numero: string | null
+          status: string
+          tipo_percurso: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          criado_por?: string | null
+          data_rota: string
+          detalhes?: Json | null
+          erro?: string | null
+          id?: string
+          ordem_coleta_id: string
+          placa: string
+          rota_portal_id?: string | null
+          sm_numero?: string | null
+          status: string
+          tipo_percurso: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          criado_por?: string | null
+          data_rota?: string
+          detalhes?: Json | null
+          erro?: string | null
+          id?: string
+          ordem_coleta_id?: string
+          placa?: string
+          rota_portal_id?: string | null
+          sm_numero?: string | null
+          status?: string
+          tipo_percurso?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "overhaul_sm_coleta_ordem_coleta_id_fkey"
+            columns: ["ordem_coleta_id"]
+            isOneToOne: false
+            referencedRelation: "ordens_coleta"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       pandurata_otm_cargas: {
         Row: {

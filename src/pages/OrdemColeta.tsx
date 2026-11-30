@@ -64,6 +64,30 @@ export default function OrdemColetaPage() {
   const [envio, setEnvio] = useState<{ ordem: OrdemColeta; consultar: boolean; trocar?: boolean } | null>(null);
   const [motivoTroca, setMotivoTroca] = useState("");
 
+  const smQuery = useQuery({
+    queryKey: ["ordens-coleta", "sm-overhaul"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("overhaul_sm_coleta")
+        .select("ordem_coleta_id,status,sm_numero,erro,tipo_percurso,created_at")
+        .order("created_at", { ascending: false }).limit(300);
+      if (error) throw error;
+      return data;
+    },
+  });
+  const smMutation = useMutation({
+    mutationFn: async (ordem_coleta_id: string) => {
+      const { data, error } = await supabase.functions.invoke("overhaul-gerar-sm", { body: { ordem_coleta_id } });
+      if (error) {
+        const corpo = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null;
+        throw new Error(corpo?.mensagem ?? error.message);
+      }
+      if (data?.status !== "gerada") throw new Error(data?.erro ?? data?.mensagem ?? "SM não gerada");
+      return data.sm_numero as string;
+    },
+    onSuccess: (sm) => toast.success(`SM ${sm} gerada na Overhaul`),
+    onError: (e: Error) => toast.error(e.message),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["ordens-coleta", "sm-overhaul"] }),
+  });
   const historicoQuery = useQuery({
     queryKey: ["ordens-coleta", "envios-portal"],
     queryFn: async () => {
@@ -168,6 +192,7 @@ export default function OrdemColetaPage() {
         volume_liquido_m3: dados.volume_liquido_m3.trim() ? Number(dados.volume_liquido_m3) : null,
         observacoes: dados.observacoes.trim() || null,
         status: dados.status,
+        tipo_percurso: dados.tipo_percurso || null,
       };
 
       if (dados.id) {
@@ -385,12 +410,26 @@ export default function OrdemColetaPage() {
                             {consultar ? "Verificar portal" : "Enviar ao portal"}
                           </Button>
                         )}
+                        {pandurata && (
+                          <Button size="sm" variant="outline" disabled={smMutation.isPending || ordem.status === "cancelada"} onClick={() => {
+                            if (!ordem.tipo_percurso) { toast.error("Edite a ordem e informe se a carga é T1 ou T2."); return; }
+                            if (window.confirm(`Gerar SM ${ordem.tipo_percurso} na Overhaul para ${ordem.placa ?? "a placa"}? ${ordem.tipo_percurso === "T1" ? "Percurso: Pandurata Extrema → cliente." : "Percurso: Pandurata Extrema → CD Ebenezer."}`)) smMutation.mutate(ordem.id);
+                          }}>
+                            Gerar SM
+                          </Button>
+                        )}
                         {pandurata && historico?.status === "confirmado" && (
                           <Button size="sm" variant="outline" disabled={enviarMutation.isPending || ordem.status === "cancelada"} onClick={() => { setMotivoTroca(""); setEnvio({ ordem, consultar: false, trocar: true }); }}>
                             Trocar veículo/motorista
                           </Button>
                         )}
                         </div>
+                        {smQuery.data?.find((s) => s.ordem_coleta_id === ordem.id) && (() => {
+                          const sm = smQuery.data!.find((s) => s.ordem_coleta_id === ordem.id)!;
+                          return <p className={`mt-1 max-w-56 text-xs ${sm.status === "falha" ? "text-destructive" : "text-muted-foreground"}`}>
+                            SM {sm.tipo_percurso}: {sm.status === "gerada" ? `nº ${sm.sm_numero}` : sm.status === "gerando" ? "gerando…" : sm.erro}
+                          </p>;
+                        })()}
                         {historico && <p className={`mt-1 max-w-56 text-xs ${historico.status === "erro" || historico.status === "incerto" ? "text-destructive" : "text-muted-foreground"}`} title={historico.mensagem ?? undefined}>
                           {historico.status === "em_andamento" ? "Processando frota e SAP" : historico.mensagem}
                           {historico.status === "incerto" && <span className="block font-semibold">Não reenviar — aguardando confirmação</span>}

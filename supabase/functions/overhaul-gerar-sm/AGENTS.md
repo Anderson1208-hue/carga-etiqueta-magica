@@ -1,0 +1,1 @@
+- Collection-order SMs reuse overhaul-gerar-sm (ordem_coleta_id body) and log to overhaul_sm_coleta, leaving routing SMs untouched: origin Pandurata Extrema; T1 requires exactly one portal delivery matched uniquely by name+CEP in our register (never guessed), T2 ends at the Ebenezer CD.

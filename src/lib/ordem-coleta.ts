@@ -38,6 +38,7 @@ export type OrdemColetaForm = {
   volume_liquido_m3: string;
   observacoes: string;
   status: StatusOrdemColeta;
+  tipo_percurso: "" | "T1" | "T2";
   pandurata_otm_id?: string;
 };
 
@@ -75,6 +76,7 @@ export function formularioColetaVazio(): OrdemColetaForm {
     volume_liquido_m3: "",
     observacoes: "",
     status: "pendente",
+    tipo_percurso: "",
   };
 }
 
@@ -109,6 +111,7 @@ export function coletaParaFormulario(ordem: OrdemColeta): OrdemColetaForm {
     volume_liquido_m3: ordem.volume_liquido_m3 === null ? "" : String(ordem.volume_liquido_m3),
     observacoes: ordem.observacoes ?? "",
     status,
+    tipo_percurso: ordem.tipo_percurso === "T1" || ordem.tipo_percurso === "T2" ? ordem.tipo_percurso : "",
   };
 }
 
