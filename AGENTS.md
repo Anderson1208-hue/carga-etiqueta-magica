@@ -31,5 +31,5 @@
 - Cacau receiving divergences go only through NF-locking RPCs that block pending labels via existing `divergencia` status (scanned labels untouched) with cancellable records; nothing is sent to Cacau, only an internal summary email.
 - Invites: 1-use 96h hashed token, redeemed in handle_new_user.
 - Cancelled Pandurata pending cargas are soft-excluded by RPC, never deleted, so the robot skips them.
-- Pending Pandurata PDFs export the currently filtered list client-side with lazy-loaded PDF libraries, avoiding portal calls and preserving list exclusions.
-- Product register is auto-filled from imported NF items (statement trigger on itens_nf, code+description only, insert-missing per CNPJ root, errors swallowed) and never overwrites existing products, so manual weight/cubage/chocolate data stay intact; NF insert likewise creates missing shipper/recipient and a first recipient address.
+- Pending Pandurata PDFs export the currently filtered list client-side, avoiding portal calls.
+- Product register is auto-filled from imported NF items (insert-missing only, errors swallowed) and never overwrites existing products, so manual weight/cubage/chocolate data stay intact; NF insert likewise creates missing shipper/recipient and a first recipient address.
