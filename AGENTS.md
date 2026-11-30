@@ -32,3 +32,4 @@
 - Invites: 1-use 96h hashed token, redeemed in handle_new_user.
 - Cancelled Pandurata pending cargas are soft-excluded by RPC, never deleted, so the robot skips them.
 - Pending Pandurata PDFs export the currently filtered list client-side with lazy-loaded PDF libraries, avoiding portal calls and preserving list exclusions.
+- Product register is auto-filled from imported NF items (statement trigger on itens_nf, code+description only, insert-missing per CNPJ root, errors swallowed) and never overwrites existing products, so manual weight/cubage/chocolate data stay intact.
