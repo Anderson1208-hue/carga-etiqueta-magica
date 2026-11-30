@@ -55,6 +55,7 @@ import { generateResumoVeiculoPDF } from "@/lib/resumo-veiculo-pdf";
 import { generateResumoDiaPDF, type VeiculoDiaData } from "@/lib/resumo-dia-pdf";
 import { generateResumoDiaExcel } from "@/lib/resumo-dia-excel";
 import { STATUS_REENTREGA } from "@/lib/agendamento-status";
+import { marcarReentregasPorBaixa } from "@/lib/reentrega-baixas";
 import {
   getMacroRegiao,
   getMacroRegiaoLabel,
@@ -1447,6 +1448,7 @@ export default function Roteirizacao() {
             .in("status", [...STATUS_REENTREGA])
             .limit(2000);
           (agds || []).forEach((a: any) => reentregaMap.set(a.nf_id, a.observacao || ""));
+          await marcarReentregasPorBaixa(reentregaMap, nfIds);
         }
         // Ordem de entrega por CNPJ (rota consolidada prioritária)
         const cargaIdsDia = Array.from(new Set((data || []).map((v: any) => v.carga_origem_id).filter(Boolean)));
@@ -1575,6 +1577,7 @@ export default function Roteirizacao() {
           .limit(2000);
         if (agendaError) throw agendaError;
         (agdsR || []).forEach((a: any) => reentregaMapResumo.set(a.nf_id, a.observacao || ""));
+        await marcarReentregasPorBaixa(reentregaMapResumo, nfIdsResumo);
       }
 
       const nfs = nfsData.map((vnf: any) => {
@@ -1667,6 +1670,7 @@ export default function Roteirizacao() {
         (agds || []).forEach((a: any) => {
           reentregaMap.set(a.nf_id, a.observacao || "");
         });
+        await marcarReentregasPorBaixa(reentregaMap, nfIdsVeic);
       }
 
 
