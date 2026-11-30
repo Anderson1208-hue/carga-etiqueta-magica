@@ -22,8 +22,19 @@ export function ProdutoSobraFields({ codigo, descricao, embarcador, onChange }: 
         .eq("ativo", true).or(`codigo.ilike.%${n},codigo_alternativo.ilike.%${n}`).order("id").limit(101);
       if (error) throw error;
       if ((data ?? []).length > 100) throw new Error("Busca com muitos resultados; confira o código completo.");
-      const encontrados = produtosDaSobra(data ?? [], n, embarcador);
-      if (!encontrados.length) throw new Error("Produto não encontrado no cadastro deste embarcador.");
+      let encontrados = produtosDaSobra(data ?? [], n, embarcador);
+      if (!encontrados.length) {
+        // Produto ainda não cadastrado: procura nos itens das NFs já importadas do embarcador.
+        const variantes = Array.from(new Set([n, n.padStart(18, "0"), n.padStart(14, "0")]));
+        const { data: itens, error: ei } = await supabase.from("itens_nf")
+          .select("id, c_prod, x_prod, notas_fiscais!inner(cnpj_emitente)")
+          .in("c_prod", variantes).order("id").limit(100);
+        if (ei) throw ei;
+        encontrados = produtosDaSobra((itens ?? []).map((i: any) => ({
+          id: i.id, codigo: i.c_prod, codigo_alternativo: null, descricao: i.x_prod, cnpj_embarcador: i.notas_fiscais?.cnpj_emitente ?? null,
+        })), n, embarcador);
+      }
+      if (!encontrados.length) throw new Error("Produto não encontrado no cadastro nem nas notas deste embarcador.");
       if (new Set(encontrados.map((p) => p.descricao)).size > 1) throw new Error("Código com descrições diferentes no cadastro; confira o cadastro de produtos.");
       if (atual === versao.current) onChange(codigo, encontrados[0].descricao);
     } catch (e) { if (atual === versao.current) setErro(e instanceof Error ? e.message : "Falha ao consultar o produto."); }
