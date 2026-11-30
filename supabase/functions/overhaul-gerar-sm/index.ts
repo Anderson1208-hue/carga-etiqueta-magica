@@ -5,6 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { operatorAccessStatus } from '../_shared/approved-operator.ts';
 import { SM_FORM_TEMPLATE } from '../_shared/overhaul-sm-template.ts';
+import { coordenadaConfere, extrairFormularioReferencia } from '../_shared/overhaul-referencia.ts';
 import {
   conferirRota, dataBR, locaisDaRota, melhorMotorista, motoristaConfere, normalizarPlaca, placaRastreada, termosBuscaMotorista, valorBR, type PontoRota,
 } from '../_shared/overhaul-sm-regras.ts';
@@ -118,25 +119,46 @@ async function geocodificarEndereco(partes: (string | null | undefined)[]): Prom
   }
 }
 
-// Registers a missing customer in the portal using our customer register and operational coordinate.
-async function cadastrarReferencia(admin: any, portal: Portal, cnpj: string, nfs: any[]) {
+// Creates or corrects the customer in the portal using our register and operational address.
+async function sincronizarReferencia(admin: any, portal: Portal, cnpj: string, nfs: any[], refAtual: any) {
   const nf = nfs.find((n) => String(n.cnpj_destinatario || '').replace(/\D/g, '') === cnpj);
   const { data: dests } = await admin.from('destinatarios').select('id, cnpj_cpf, razao_social').limit(20)
     .or(`cnpj_cpf.eq.${cnpj},cnpj_cpf.eq.${String(nf?.cnpj_destinatario || cnpj)}`);
   const dest = (dests ?? []).find((d: any) => String(d.cnpj_cpf || '').replace(/\D/g, '') === cnpj);
-  if (!dest) throw new Error(`Cliente CNPJ ${cnpj} sem cadastro no nosso sistema para criar na Overhaul`);
+  if (!dest) throw new Error(`Cliente CNPJ ${cnpj} sem cadastro no nosso sistema para criar ou corrigir na Overhaul`);
   const { data: end } = await admin.rpc('resolver_endereco_operacional', { _destinatario_id: dest.id });
   const e = Array.isArray(end) ? end[0] : end;
+  const endereco = {
+    logradouro: e?.logradouro || nf?.dest_logradouro,
+    numero: e?.numero || nf?.dest_numero,
+    bairro: e?.bairro || nf?.dest_bairro,
+    cidade: e?.cidade || nf?.dest_cidade,
+    uf: e?.uf || nf?.dest_uf,
+    cep: e?.cep || nf?.dest_cep,
+  };
   let lat = e?.latitude;
   let lng = e?.longitude;
-  if (!lat || !lng || ['legado_desconhecido', 'amostra_insuficiente'].includes(e?.origem)) {
+  if (!lat || !lng || ['legado_desconhecido', 'amostra_insuficiente'].includes(e?.origem || e?.origem_coordenada)) {
     // Sem coordenada operacional confiável: geocodifica o endereço do cadastro (considerado confiável).
-    const geo = await geocodificarEndereco([nf?.dest_logradouro, nf?.dest_numero, nf?.dest_bairro, nf?.dest_cidade, nf?.dest_uf]);
-    if (!geo) throw new Error(`Cliente CNPJ ${cnpj}: não foi possível localizar o endereço no mapa; confira o cadastro de clientes`);
+    const geo = await geocodificarEndereco([endereco.logradouro, endereco.numero, endereco.bairro, endereco.cidade, endereco.uf])
+      ?? await geocodificarEndereco([endereco.cep, endereco.cidade, endereco.uf])
+      ?? await geocodificarEndereco([endereco.bairro, endereco.cidade, endereco.uf]);
+    if (!geo) {
+      // Existing portal customers keep working if our geocoding is temporarily unavailable.
+      const latPortal = Number(String(refAtual?.latitude ?? '').replace(',', '.'));
+      const lngPortal = Number(String(refAtual?.longitude ?? '').replace(',', '.'));
+      if (refAtual && Number.isFinite(latPortal) && Number.isFinite(lngPortal)) {
+        return { local: { cnpj, razao: dest.razao_social || nf?.dest_razao_social || '', ...endereco, lat: latPortal, lng: lngPortal }, alterou: false };
+      }
+      throw new Error(`Cliente CNPJ ${cnpj}: não foi possível localizar o endereço no mapa; confira o cadastro de clientes`);
+    }
     lat = geo.lat;
     lng = geo.lng;
   }
-  await cadastrarLocal(portal, { cnpj, razao: dest.razao_social || nf?.dest_razao_social || '', logradouro: nf?.dest_logradouro, numero: nf?.dest_numero, bairro: nf?.dest_bairro, cidade: nf?.dest_cidade, uf: nf?.dest_uf, lat, lng });
+  const local: Local = { cnpj, razao: dest.razao_social || nf?.dest_razao_social || '', ...endereco, lat, lng };
+  if (refAtual && !referenciaDiverge(refAtual, local)) return { local, alterou: false };
+  await cadastrarLocal(portal, local, refAtual?.id);
+  return { local, alterou: true };
 }
 
 // T1 customer: portal gives only name + CEP; require a unique match in our register, never guess.
@@ -152,30 +174,49 @@ async function clientePorNomeCep(admin: any, nome: string, cep: string): Promise
   return [...cnpjs][0];
 }
 
-type Local = { cnpj: string; razao: string; logradouro?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; uf?: string | null; lat: number; lng: number };
-async function cadastrarLocal(portal: Portal, l: Local) {
-  const cnpj = l.cnpj;
-  const nf = { dest_logradouro: l.logradouro, dest_numero: l.numero, dest_bairro: l.bairro, dest_cidade: l.cidade, dest_uf: l.uf };
-  const lat = l.lat; const lng = l.lng;
-  const cidadeNome = semAcento(nf?.dest_cidade || 'RIO DE JANEIRO');
-  const uf = semAcento(nf?.dest_uf || 'RJ');
+type Local = { cnpj: string; razao: string; logradouro?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; uf?: string | null; cep?: string | null; lat: number; lng: number };
+const textoNormalizado = (s: unknown) => semAcento(String(s ?? '')).replace(/\s+/g, ' ');
+function descricaoLocal(l: Local) {
+  const razao = semAcento(l.razao || '').replace(/["']/g, '');
+  const bairro = semAcento(l.bairro || '');
+  return `${l.cnpj} ${razao}${bairro ? ` - ${bairro}` : ''}`.slice(0, 120);
+}
+function enderecoLocal(l: Local) {
+  return [l.logradouro, l.numero, l.bairro, l.cidade, l.uf].filter(Boolean).join(', ');
+}
+function referenciaDiverge(ref: any, l: Local) {
+  if (textoNormalizado(ref.descricao) !== textoNormalizado(descricaoLocal(l))) return true;
+  if (!coordenadaConfere(ref.latitude, l.lat) || !coordenadaConfere(ref.longitude, l.lng)) return true;
+  const enderecoPortal = ref.endereco ?? ref.enderecoReferencia;
+  return typeof enderecoPortal === 'string' && textoNormalizado(enderecoPortal) !== textoNormalizado(enderecoLocal(l));
+}
+async function cadastrarLocal(portal: Portal, l: Local, referenciaId?: number) {
+  const cidadeNome = semAcento(l.cidade || 'RIO DE JANEIRO');
+  const uf = semAcento(l.uf || 'RJ');
   const cidades = (await portal.jsonData('cidade/getjsondata', cidadeNome, 20, 'cidade')).data ?? [];
   const cidade = cidades.find((c: any) => semAcento(c.cidade) === `${cidadeNome} - ${uf}`);
   if (!cidade) throw new Error(`Cidade "${cidadeNome}/${uf}" não encontrada no portal Overhaul`);
-  const razao = semAcento(l.razao || '').replace(/["']/g, '');
-  const bairro = semAcento(nf?.dest_bairro || '');
-  const descricao = `${cnpj} ${razao}${bairro ? ` - ${bairro}` : ''}`.slice(0, 120);
-  const endereco = [nf?.dest_logradouro, nf?.dest_numero, nf?.dest_bairro, nf?.dest_cidade, nf?.dest_uf].filter(Boolean).join(', ');
-  await portal.req('referencia/cadastro', { xhr: true, form: [
-    ['descricao', descricao], ['temporaria', 'N'], ['codigoExterno', ''], ['cidadeReferencia', String(cidade.id)],
+  const novos: [string, string][] = [
+    ['descricao', descricaoLocal(l)], ['temporaria', 'N'], ['codigoExterno', ''], ['cidadeReferencia', String(cidade.id)],
     ['classeReferencia', '23'], ['area', ''], ['raio', '300'], ['km', ''], ['bandeira', ''], ['tlocRefe', 'N'],
-    ['tipoLocal', ''], ['raioLocal', ''], ['velocidadeMaxima', ''], ['endereco', endereco],
-    ['latitude', String(lat)], ['longitude', String(lng)], ['refe_pontos_area', ''],
+    ['tipoLocal', ''], ['raioLocal', ''], ['velocidadeMaxima', ''], ['endereco', enderecoLocal(l)],
+    ['latitude', String(l.lat)], ['longitude', String(l.lng)], ['refe_pontos_area', ''],
     ['texto', ''], ['telefone1', ''], ['celular', ''], ['radio', ''], ['email', ''], ['logradouro', ''], ['numero', ''],
     ['complemento', ''], ['tipoLogradouro', ''], ['cep', ''], ['bairro', ''], ['abreviacaoBairro', ''], ['cidade', ''],
     ['dadosClassificacaoGeral', ''], ['possuiSeguranca24h', 'N'], ['possuiPatioFechado', 'N'],
     ['dadosServicosDisponiveis', 'null'], ['validarMaisInformacoes', 'false'], ['ferramentaMapaEndereco', 'gmaps'], ['dono', '4981162'],
-  ] });
+  ];
+  let campos = novos;
+  const acao = referenciaId ? `referencia/editar/${referenciaId}` : 'referencia/cadastro';
+  if (referenciaId) {
+    const edicao = await portal.req(acao);
+    const atuais = extrairFormularioReferencia(edicao.text);
+    // Only these fields belong to our customer register; phone, notes and other portal data stay intact.
+    const controlados = new Set(['descricao', 'cidadeReferencia', 'endereco', 'latitude', 'longitude']);
+    campos = [...atuais.filter(([k]) => !controlados.has(k)), ...novos.filter(([k]) => controlados.has(k))];
+  }
+  const resp = await portal.req(acao, { xhr: true, form: campos });
+  if (resp.status >= 400) throw new Error(`Overhaul recusou ${referenciaId ? 'a correção' : 'o cadastro'} do cliente CNPJ ${l.cnpj}`);
 }
 
 Deno.serve(async (req) => {
@@ -347,9 +388,10 @@ Deno.serve(async (req) => {
     if (!celular) throw new Error(`Motorista "${nomeMot}" sem telefone no cadastro e SM modelo sem contato; informe o telefone no cadastro de motoristas`);
     detalhes.motorista = m.nome;
 
-    // Customer references by CNPJ; missing ones are registered from our customer data.
+    // Customer references by CNPJ: create missing ones and correct divergent existing ones from our data.
     const refes: { id: number; descricao: string; lat: number; lng: number; raio: number }[] = [];
     const cadastrados: string[] = [];
+    const atualizados: string[] = [];
     const buscarRef = async (c: string) => {
       const r = (await portal.jsonData('referencia/getjsondata', c)).data ?? [];
       return r.filter((x: any) => String(x.descricao || '').replace(/\D/g, '').startsWith(c))[0] ?? null;
@@ -381,16 +423,23 @@ Deno.serve(async (req) => {
       }
     }
     for (const c of cnpjs) {
-      let ref = await buscarRef(c);
-      if (!ref) {
-        await cadastrarReferencia(admin, portal, c, nfs);
+      const refAntes = await buscarRef(c);
+      const { local, alterou } = await sincronizarReferencia(admin, portal, c, nfs, refAntes);
+      let ref = refAntes;
+      if (alterou) {
         ref = await buscarRef(c);
-        if (!ref) throw new Error(`Portal não confirmou o cadastro do cliente CNPJ ${c}`);
-        cadastrados.push(c);
+        const mesmaReferencia = ref && (!refAntes || Number(ref.id) === Number(refAntes.id));
+        const dadosConferem = ref && coordenadaConfere(ref.latitude, local.lat) && coordenadaConfere(ref.longitude, local.lng)
+          && textoNormalizado(ref.descricao) === textoNormalizado(descricaoLocal(local));
+        if (!mesmaReferencia || !dadosConferem) {
+          throw new Error(`Portal não confirmou ${refAntes ? 'a correção' : 'o cadastro'} do cliente CNPJ ${c}`);
+        }
+        (refAntes ? atualizados : cadastrados).push(c);
       }
       refes.push({ id: ref.id, descricao: ref.descricao, lat: ref.latitude, lng: ref.longitude, raio: ref.raio });
     }
     detalhes.clientes_cadastrados = cadastrados;
+    detalhes.clientes_atualizados = atualizados;
     const destino = refes[refes.length - 1];
     if (!destino) throw new Error('SM sem destino');
     const paradas = refes.slice(0, -1);
