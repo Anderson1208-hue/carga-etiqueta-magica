@@ -5,7 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { operatorAccessStatus } from '../_shared/approved-operator.ts';
 import { SM_FORM_TEMPLATE } from '../_shared/overhaul-sm-template.ts';
-import { coordenadaConfere, extrairFormularioReferencia } from '../_shared/overhaul-referencia.ts';
+import { coordenadaConfere, enderecoReferenciaConfere, extrairFormularioReferencia, nomeReferenciaConfere } from '../_shared/overhaul-referencia.ts';
 import {
   conferirRota, dataBR, locaisDaRota, melhorMotorista, motoristaConfere, normalizarPlaca, placaRastreada, termosBuscaMotorista, valorBR, type PontoRota,
 } from '../_shared/overhaul-sm-regras.ts';
@@ -136,6 +136,8 @@ async function sincronizarReferencia(admin: any, portal: Portal, cnpj: string, n
     uf: e?.uf || nf?.dest_uf,
     cep: e?.cep || nf?.dest_cep,
   };
+  const razao = dest.razao_social || nf?.dest_razao_social || '';
+  if (!refAtual) refAtual = await localizarReferenciaPorNomeEndereco(portal, { cnpj, razao, ...endereco });
   let lat = e?.latitude;
   let lng = e?.longitude;
   if (!lat || !lng || ['legado_desconhecido', 'amostra_insuficiente'].includes(e?.origem || e?.origem_coordenada)) {
@@ -148,17 +150,17 @@ async function sincronizarReferencia(admin: any, portal: Portal, cnpj: string, n
       const latPortal = Number(String(refAtual?.latitude ?? '').replace(',', '.'));
       const lngPortal = Number(String(refAtual?.longitude ?? '').replace(',', '.'));
       if (refAtual && Number.isFinite(latPortal) && Number.isFinite(lngPortal)) {
-        return { local: { cnpj, razao: dest.razao_social || nf?.dest_razao_social || '', ...endereco, lat: latPortal, lng: lngPortal }, alterou: false };
+        return { local: { cnpj, razao, ...endereco, lat: latPortal, lng: lngPortal }, alterou: false, refAtual };
       }
       throw new Error(`Cliente CNPJ ${cnpj}: não foi possível localizar o endereço no mapa; confira o cadastro de clientes`);
     }
     lat = geo.lat;
     lng = geo.lng;
   }
-  const local: Local = { cnpj, razao: dest.razao_social || nf?.dest_razao_social || '', ...endereco, lat, lng };
-  if (refAtual && !referenciaDiverge(refAtual, local)) return { local, alterou: false };
+  const local: Local = { cnpj, razao, ...endereco, lat, lng };
+  if (refAtual && !referenciaDiverge(refAtual, local)) return { local, alterou: false, refAtual };
   await cadastrarLocal(portal, local, refAtual?.id);
-  return { local, alterou: true };
+  return { local, alterou: true, refAtual };
 }
 
 // T1 customer: portal gives only name + CEP; require a unique match in our register, never guess.
@@ -190,6 +192,36 @@ function referenciaDiverge(ref: any, l: Local) {
   const enderecoPortal = ref.endereco ?? ref.enderecoReferencia;
   return typeof enderecoPortal === 'string' && textoNormalizado(enderecoPortal) !== textoNormalizado(enderecoLocal(l));
 }
+
+// Wrong CNPJ in the portal: locate by name plus CEP/address, never by name alone.
+async function localizarReferenciaPorNomeEndereco(portal: Portal, l: Omit<Local, 'lat' | 'lng'>) {
+  const razao = semAcento(l.razao || '').replace(/["']/g, '').trim();
+  if (razao.length < 5) return null;
+  const linhas = (await portal.jsonData('referencia/getjsondata', razao.slice(0, 80), 20)).data ?? [];
+  const candidatos = linhas.filter((r: any) => nomeReferenciaConfere(r.descricao, razao)).slice(0, 8);
+  const encontrados = new Map<string, any>();
+  const cepEsperado = String(l.cep || '').replace(/\D/g, '');
+  for (const candidato of candidatos) {
+    let enderecoPortal = candidato.endereco ?? candidato.enderecoReferencia ?? '';
+    let cepPortal = String(candidato.cep ?? '').replace(/\D/g, '');
+    let enderecoOk = enderecoReferenciaConfere(enderecoPortal, l);
+    let cepOk = cepEsperado.length === 8 && cepPortal === cepEsperado;
+    if (!enderecoOk && !cepOk) {
+      const edicao = await portal.req(`referencia/editar/${candidato.id}`);
+      const campos = new Map(extrairFormularioReferencia(edicao.text));
+      enderecoPortal = String(campos.get('endereco') ?? enderecoPortal);
+      cepPortal = String(campos.get('cep') ?? cepPortal).replace(/\D/g, '');
+      enderecoOk = enderecoReferenciaConfere(enderecoPortal, l);
+      cepOk = cepEsperado.length === 8 && cepPortal === cepEsperado;
+    }
+    if (enderecoOk || cepOk) encontrados.set(String(candidato.id), candidato);
+  }
+  if (encontrados.size > 1) {
+    throw new Error(`Cliente CNPJ ${l.cnpj}: mais de um cadastro na Overhaul com o mesmo nome e endereço; corrija o CNPJ manualmente`);
+  }
+  return [...encontrados.values()][0] ?? null;
+}
+
 async function cadastrarLocal(portal: Portal, l: Local, referenciaId?: number) {
   const cidadeNome = semAcento(l.cidade || 'RIO DE JANEIRO');
   const uf = semAcento(l.uf || 'RJ');
@@ -423,8 +455,10 @@ Deno.serve(async (req) => {
       }
     }
     for (const c of cnpjs) {
-      const refAntes = await buscarRef(c);
-      const { local, alterou } = await sincronizarReferencia(admin, portal, c, nfs, refAntes);
+      let refAntes = await buscarRef(c);
+      const sincronizado = await sincronizarReferencia(admin, portal, c, nfs, refAntes);
+      const { local, alterou } = sincronizado;
+      refAntes = sincronizado.refAtual;
       let ref = refAntes;
       if (alterou) {
         ref = await buscarRef(c);

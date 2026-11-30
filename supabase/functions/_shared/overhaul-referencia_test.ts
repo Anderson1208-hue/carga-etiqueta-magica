@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { coordenadaConfere, extrairFormularioReferencia } from './overhaul-referencia.ts';
+import { coordenadaConfere, enderecoReferenciaConfere, extrairFormularioReferencia, nomeReferenciaConfere } from './overhaul-referencia.ts';
 
 Deno.test('formulário da referência preserva telefone, campos ocultos e seleções atuais', () => {
   const html = `<form action="referencia/editar/123">
@@ -26,4 +26,17 @@ Deno.test('confirmação de coordenadas aceita arredondamento e rejeita divergê
   assert(coordenadaConfere(-22.91149, -22.9114856));
   assert(!coordenadaConfere(-22.92, -22.9114856));
   assert(!coordenadaConfere('', -22.9114856));
+});
+
+Deno.test('cliente com CNPJ errado pode ser encontrado pelo mesmo nome', () => {
+  assert(nomeReferenciaConfere('00000000000000 GR SERVICOS E ALIMENTACAO LTDA - CENTRO', 'GR Serviços e Alimentação Ltda'));
+  assert(!nomeReferenciaConfere('00000000000000 OUTRA EMPRESA LTDA', 'GR Serviços e Alimentação Ltda'));
+});
+
+Deno.test('endereço complementar aceita abreviação e exige logradouro e cidade', () => {
+  const e = { logradouro: 'R México', numero: '31', bairro: 'Centro', cidade: 'Rio de Janeiro', uf: 'RJ' };
+  assert(enderecoReferenciaConfere('Rua Mexico, 31, Centro, Rio de Janeiro, RJ', e));
+  assert(!enderecoReferenciaConfere('Rua Mexico, 32, Centro, Rio de Janeiro, RJ', e));
+  assert(!enderecoReferenciaConfere('Rua Mexico, 31, Centro, Niterói, RJ', e));
+  assert(!enderecoReferenciaConfere('', e));
 });

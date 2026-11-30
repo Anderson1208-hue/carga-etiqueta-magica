@@ -48,3 +48,20 @@ export function coordenadaConfere(portal: unknown, esperada: number): boolean {
   const atual = numero(portal);
   return Number.isFinite(atual) && Number.isFinite(esperada) && Math.abs(atual - esperada) <= 0.00002;
 }
+
+const texto = (s: unknown) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+const enderecoNormalizado = (s: unknown) => texto(s).replace(/[^A-Z0-9 ]/g, ' ')
+  .replace(/\bR\b/g, 'RUA').replace(/\bAV\b/g, 'AVENIDA').replace(/\bROD\b/g, 'RODOVIA').replace(/\s+/g, ' ').trim();
+
+export function nomeReferenciaConfere(descricaoPortal: unknown, razaoSocial: unknown): boolean {
+  const razao = texto(razaoSocial);
+  const descricao = texto(descricaoPortal).replace(/^\d{11,14}\s*/, '');
+  return razao.length >= 5 && descricao.includes(razao.slice(0, 60));
+}
+
+export function enderecoReferenciaConfere(enderecoPortal: unknown, e: { logradouro?: string | null; numero?: string | null; bairro?: string | null; cidade?: string | null; uf?: string | null }): boolean {
+  const atual = enderecoNormalizado(enderecoPortal);
+  if (!atual || !e.logradouro || !e.cidade) return false;
+  const partes = [e.logradouro, e.numero, e.bairro, e.cidade, e.uf].filter((p) => p != null && String(p).trim());
+  return partes.every((p) => atual.includes(enderecoNormalizado(p)));
+}
