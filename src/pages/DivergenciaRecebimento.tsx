@@ -375,12 +375,8 @@ export default function DivergenciaRecebimento({ embedded = false, embarcador }:
                 )}
               </div>
             )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader><CardTitle className="text-lg">Lançar sobra (sem NF)</CardTitle></CardHeader>
-          <CardContent className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-3 border-t pt-4 md:grid-cols-2">
+              <h3 className="font-semibold md:col-span-2">Sobra (sem vincular a NF)</h3>
             <p className="text-sm text-muted-foreground md:col-span-2">Produto que veio a mais na carreta, mesmo que não esteja em nenhuma nota. Só entra na planilha e nos e-mails; não bloqueia nada.</p>
             <div className="space-y-1">
               <Label>Carreta</Label>
@@ -409,6 +405,7 @@ export default function DivergenciaRecebimento({ embedded = false, embarcador }:
             <div className="space-y-1 md:col-span-2"><Label>Observação</Label><Textarea value={sObs} onChange={(e) => setSObs(e.target.value)} rows={2} /></div>
             <div className="md:col-span-2">
               <Button onClick={salvarSobra} disabled={sSalvando}>{sSalvando && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Lançar sobra</Button>
+            </div>
             </div>
           </CardContent>
         </Card>
