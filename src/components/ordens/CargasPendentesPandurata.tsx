@@ -11,6 +11,7 @@ import type { CargaPendentePandurata } from "@/lib/pandurata-pendentes";
 import { gerarPdfPendentesPandurata } from "@/lib/pandurata-pendentes-pdf";
 
 const fmt = (n: number | null, d = 2) => (n === null ? "—" : Number(n).toLocaleString("pt-BR", { maximumFractionDigits: d }));
+const moeda = (n: number | null) => (n === null ? "—" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const dataHora = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 
@@ -197,17 +198,18 @@ export function CargasPendentesPandurata({ onEmitir }: { onEmitir: (carga: Carga
                 <TableHead className="text-right">Pallets / caixas</TableHead>
                 <TableHead className="text-right">Peso líq. / bruto (kg)</TableHead>
                 <TableHead className="text-right">Vol. líq. / bruto (m³)</TableHead>
+                <TableHead className="text-right">Valor da mercadoria</TableHead>
                 <TableHead className="text-right">Paradas</TableHead>
                 <TableHead><span className="sr-only">Ações</span></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {pendentes.isLoading ? (
-                <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">Carregando cargas pendentes...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} className="py-10 text-center text-muted-foreground">Carregando cargas pendentes...</TableCell></TableRow>
               ) : pendentes.isError ? (
-                <TableRow><TableCell colSpan={8} className="py-10 text-center text-destructive">Não foi possível carregar as cargas pendentes.</TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} className="py-10 text-center text-destructive">Não foi possível carregar as cargas pendentes.</TableCell></TableRow>
               ) : lista.length === 0 ? (
-                <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">{termo ? "Nenhuma carga encontrada para esta pesquisa." : 'Nenhuma carga pendente. Clique em "Atualizar do portal" para consultar.'}</TableCell></TableRow>
+                <TableRow><TableCell colSpan={9} className="py-10 text-center text-muted-foreground">{termo ? "Nenhuma carga encontrada para esta pesquisa." : 'Nenhuma carga pendente. Clique em "Atualizar do portal" para consultar.'}</TableCell></TableRow>
               ) : lista.map((c) => (
                 <TableRow key={c.id}>
                   <TableCell className="whitespace-nowrap font-medium">
@@ -222,6 +224,7 @@ export function CargasPendentesPandurata({ onEmitir }: { onEmitir: (carga: Carga
                   <TableCell className="text-right tabular-nums">{c.qtd_pallets ?? "—"} / {c.qtd_caixas ?? "—"}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmt(c.peso_liquido_kg)} / {fmt(c.peso_bruto_kg)}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmt(c.volume_liquido_m3)} / {fmt(c.volume_bruto_m3)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right tabular-nums">{moeda(c.valor_mercadoria)}</TableCell>
                   <TableCell className="text-right tabular-nums">{c.num_paradas ?? "—"}</TableCell>
                   <TableCell>
                     <Button size="sm" onClick={() => onEmitir(c)}>
