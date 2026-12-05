@@ -83,6 +83,21 @@ export function agruparFontes(fontes: FonteParalela[]) {
   return [...grupos.values()].sort((a, b) => `${a.cliente}/${a.cidade}`.localeCompare(`${b.cliente}/${b.cidade}`, 'pt-BR', { numeric: true }));
 }
 export function normalizarCnpjParalelo(cnpj: string) { return cnpj.replace(/\D/g, ''); }
+/** Parâmetros observados no CT-e, não uma regra fiscal universal do cliente. */
+export function fiscalDaFonte(f: Pick<FonteParalela, 'cfop' | 'icms' | 'uf_fim'>): Record<string, string> {
+  const icms = f.icms;
+  return {
+    cfop: f.cfop || '',
+    cst: icms?.CST || '',
+    aliquota: icms?.pICMS ?? icms?.pICMSOutraUF ?? icms?.pICMSSN ?? '',
+    grupo_icms: icms?.grupo || '',
+    uf_fim: f.uf_fim || '',
+  };
+}
+export function descricaoIcms(fiscal: Record<string, string>): string {
+  if (fiscal.aliquota !== undefined && fiscal.aliquota !== '') return `ICMS ${fiscal.aliquota}%`;
+  return fiscal.cst === '41' ? 'ICMS não tributado (sem alíquota)' : 'ICMS: alíquota não informada';
+}
 /** Evidence-only inversion of explicit CT-e quantities; never uses NF boxes as weight. */
 export function sugerirComponentes(fontes: FonteParalela[]) {
   const candidatos = new Map<string, { nome: string; base: string; valores: number[] }>();

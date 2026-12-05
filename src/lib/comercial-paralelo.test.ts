@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { agruparFontes, cidadesDoTexto, validarTarifa, normalizarCnpjParalelo, sugerirComponentes, fonteDeEntrada, type EntradaParalela, type FonteParalela } from './comercial-paralelo';
+import { agruparFontes, cidadesDoTexto, validarTarifa, normalizarCnpjParalelo, sugerirComponentes, fonteDeEntrada, fiscalDaFonte, type EntradaParalela, type FonteParalela } from './comercial-paralelo';
 describe('cadastros paralelos', () => {
+  it('extrai os 12% do ICMSOutraUF nos CT-es CST 90', () => {
+    expect(fiscalDaFonte({cfop:'6932',uf_fim:'RJ',icms:{grupo:'ICMSOutraUF',CST:'90',pICMSOutraUF:'12.00'}})).toMatchObject({cfop:'6932',cst:'90',aliquota:'12.00',grupo_icms:'ICMSOutraUF'});
+  });
+  it('extrai os 20% do ICMS00 nos CT-es Hershey', () => {
+    expect(fiscalDaFonte({cfop:'5353',uf_fim:'RJ',icms:{grupo:'ICMS00',CST:'00',pICMS:'20.00'}}).aliquota).toBe('20.00');
+  });
+  it('mantém CST 41 sem alíquota, sem inventar zero', () => {
+    expect(fiscalDaFonte({cfop:'6932',uf_fim:'RJ',icms:{grupo:'ICMS45',CST:'41'}})).toMatchObject({cst:'41',aliquota:''});
+  });
   it('sugere apenas com peso cubado explícito e amostras consistentes', () => {
     const f = {quantidades:[{unidade:'01',tipo:'PESO_CUBADO',quantidade:1000}],componentes:[{nome:'FRETE PESO',valor:561.9},{nome:'CAT',valor:5}],valor_carga:10000} as FonteParalela;
     expect(sugerirComponentes([f,f,f]).componentes).toContainEqual({nome:'FRETE PESO',base:'ton_cubada',valor:561.9,embutido:false});
