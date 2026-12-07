@@ -575,6 +575,20 @@
       "when": 1796658991974,
       "tag": "0081_agente_ctes_por_embarcador",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1796660464741,
+      "tag": "0082_agente_relatorio_correcoes",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1796660732677,
+      "tag": "0083_agente_relatorio_itens_produto",
+      "breakpoints": true
     }
   ]
 }

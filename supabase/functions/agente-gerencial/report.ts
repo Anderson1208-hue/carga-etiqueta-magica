@@ -1,4 +1,4 @@
-export const DATASETS = ['notas','cargas','cargas_agrupadas','veiculos','agendas','entregas','ibac','okentrega','produtos','destinatarios','embarcadores','roteirizacoes','prefaturas','prefatura_itens','ctes','sla','tarifas'] as const;
+export const DATASETS = ['notas','cargas','cargas_agrupadas','veiculos','agendas','entregas','ibac','okentrega','produtos','destinatarios','embarcadores','roteirizacoes','prefaturas','prefatura_itens','ctes','sla','tarifas','itens'] as const;
 export type Dataset = typeof DATASETS[number];
 export type BusinessRow = Record<string, string | number | boolean | null>;
 export interface Report {
