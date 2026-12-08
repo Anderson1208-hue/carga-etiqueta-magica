@@ -29,11 +29,13 @@ export function agendamentoLiberaParaDeposito(status: string | null | undefined)
 
 export function agendamentoBloqueiaPreparacao(status: string | null | undefined): boolean {
   return !!status && [
-    "AGUARDANDO AGENDA",
     "AGUARDANDO REAGENDA",
     "DEVOLUCAO",
-    "PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA",
     "FALTA DIRETA DO CD",
     "SINISTRO",
   ].includes(status);
+}
+
+export function agendamentoPrioridadePreparacao(status: string | null | undefined): boolean {
+  return status === "AGUARDANDO AGENDA" || status === "PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA";
 }

@@ -46,6 +46,9 @@
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
 
+    --preparacao-prioridade: 50 98% 50%;
+    --preparacao-prioridade-foreground: 45 90% 12%;
+
     --pending: 25 95% 53%;
     --pending-foreground: 0 0% 100%;
 
@@ -138,6 +141,19 @@
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-semibold tracking-tight;
+  }
+}
+
+@layer utilities {
+  .preparacao-prioridade {
+    background-color: hsl(var(--preparacao-prioridade) / 0.15);
+    border-color: hsl(var(--preparacao-prioridade));
+  }
+  .preparacao-prioridade-badge,
+  .preparacao-prioridade-badge:hover {
+    background-color: hsl(var(--preparacao-prioridade));
+    color: hsl(var(--preparacao-prioridade-foreground));
+    border-color: transparent;
   }
 }
 

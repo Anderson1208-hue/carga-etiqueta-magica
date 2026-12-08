@@ -48,6 +48,7 @@ import { proximoDiaUtilApos } from "@/lib/feriados-rj";
 import { correspondeBuscaPreparacao } from "@/lib/preparacao-busca";
 import {
   agendamentoBloqueiaPreparacao,
+  agendamentoPrioridadePreparacao,
   isReentregaStatus,
 } from "@/lib/agendamento-status";
 
@@ -261,7 +262,7 @@ export default function Programacao() {
           if (assignedIds.has(nf.id)) return false;
           const ag = agendamentoMap.get(nf.id);
           if (ag) {
-            // AGUARDANDO AGENDA ou DEVOLUCAO: NF bloqueada, nunca libera
+            // Mantém os bloqueios; aguardando agenda e perda de agenda são prioridades liberadas.
             if (agendamentoBloqueiaPreparacao(ag.status)) return false;
             // ENTREGA IMEDIATA: só aparece se o CNPJ tiver outra nota liberada
             if (ag.status === 'ENTREGA IMEDIATA AGUARDANDO DEFINIÇÃO') {
@@ -1097,16 +1098,19 @@ export default function Programacao() {
                               const isExpanded = expandedEntregas.has(entregaKey);
                               const endereco = [first.dest_logradouro, first.dest_numero].filter(Boolean).join(", ");
                               const hasAgendamento = nfsEntrega.some((n) => n.tem_agendamento);
+                              const hasPrioridade = nfsEntrega.some((n) => agendamentoPrioridadePreparacao(n.status_agendamento));
                               const proxAgendamento = nfsEntrega
                                 .filter((n) => n.tem_agendamento && n.data_agendamento)
                                 .map((n) => n.data_agendamento as string)
                                 .sort()[0];
 
                               return (
-                                <div key={entregaKey} className={`border rounded-md ${hasAgendamento ? "border-green-500 border-2" : ""}`}>
+                                <div key={entregaKey} className={`border rounded-md ${hasPrioridade ? "preparacao-prioridade border-2" : hasAgendamento ? "border-green-500 border-2" : ""}`}>
                                   <div
                                     className={`flex items-center gap-2 p-2 rounded-t-md cursor-pointer transition-colors ${
-                                      hasAgendamento
+                                      hasPrioridade
+                                        ? "preparacao-prioridade"
+                                        : hasAgendamento
                                         ? "bg-green-50 dark:bg-green-950/30 hover:bg-green-100 dark:hover:bg-green-950/50"
                                         : allEntregaSel
                                         ? "bg-primary/5"
@@ -1141,6 +1145,9 @@ export default function Programacao() {
                                           <Badge variant="outline" className="text-xs shrink-0 border-destructive text-destructive">
                                             ENTREGA IMEDIATA – AGUARDANDO DEFINIÇÃO
                                           </Badge>
+                                        )}
+                                        {hasPrioridade && (
+                                          <Badge className="preparacao-prioridade-badge text-xs shrink-0">PRIORIDADE</Badge>
                                         )}
                                         {hasAgendamento && (
                                           <Badge className="text-xs shrink-0 bg-green-600 hover:bg-green-700 text-white border-transparent">
@@ -1195,7 +1202,9 @@ export default function Programacao() {
                                         <div
                                           key={nf.id}
                                           className={`flex items-center gap-3 p-1.5 rounded text-sm cursor-pointer transition-colors ${
-                                            nf.tem_agendamento
+                                            agendamentoPrioridadePreparacao(nf.status_agendamento)
+                                              ? "preparacao-prioridade border-l-4"
+                                              : nf.tem_agendamento
                                               ? "bg-green-50 dark:bg-green-950/30 hover:bg-green-100 dark:hover:bg-green-950/50 border-l-4 border-green-500"
                                               : selectedNfIds.has(nf.id)
                                               ? "bg-primary/5"
@@ -1211,6 +1220,9 @@ export default function Programacao() {
                                             NF {nf.numero_nf}
                                           </span>
                                           <TipoCargaBadge tipoCarga={nf.carga_tipo_carga} />
+                                          {agendamentoPrioridadePreparacao(nf.status_agendamento) && (
+                                            <Badge className="preparacao-prioridade-badge text-[10px] h-4 px-1" title={nf.status_agendamento ?? undefined}>PRIORIDADE</Badge>
+                                          )}
                                           {!nf.status_agendamento && (
                                             <Badge variant="outline" className="text-[10px] h-4 px-1 text-muted-foreground">
                                               SEM AGENDAMENTO

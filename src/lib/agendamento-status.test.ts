@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agendamentoBloqueiaPreparacao,
+  agendamentoPrioridadePreparacao,
   agendamentoExigeData,
   agendamentoLiberaParaDeposito,
   isReentregaStatus,
@@ -17,7 +18,7 @@ describe("novos status de agendamento", () => {
     },
   );
 
-  it.each(["PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA", "SINISTRO"])(
+  it.each(["SINISTRO"])(
     "%s não exige data nem libera a NF para programação",
     (status) => {
       expect(agendamentoExigeData(status)).toBe(false);
@@ -35,7 +36,23 @@ describe("novos status de agendamento", () => {
   it("preserva as regras da reentrega e do agendamento atuais", () => {
     expect(agendamentoExigeData("REENTREGA")).toBe(true);
     expect(agendamentoExigeData("AGENDAMENTO")).toBe(true);
-    expect(agendamentoBloqueiaPreparacao("AGUARDANDO AGENDA")).toBe(true);
+    expect(agendamentoBloqueiaPreparacao("AGUARDANDO REAGENDA")).toBe(true);
     expect(agendamentoBloqueiaPreparacao("ENTREGA IMEDIATA AGUARDANDO DEFINIÇÃO")).toBe(false);
   });
+
+  it.each(["AGUARDANDO AGENDA", "PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA"])(
+    "%s fica prioritária e liberada para seleção na Preparação",
+    (status) => {
+      expect(agendamentoPrioridadePreparacao(status)).toBe(true);
+      expect(agendamentoBloqueiaPreparacao(status)).toBe(false);
+    },
+  );
+
+  it.each(["AGUARDANDO REAGENDA", "DEVOLUCAO", "FALTA DIRETA DO CD", "SINISTRO"])(
+    "%s mantém o bloqueio e não recebe prioridade",
+    (status) => {
+      expect(agendamentoPrioridadePreparacao(status)).toBe(false);
+      expect(agendamentoBloqueiaPreparacao(status)).toBe(true);
+    },
+  );
 });
