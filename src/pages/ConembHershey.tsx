@@ -116,6 +116,7 @@ export default function ConembHershey() {
       <div>
         <h1 className="text-2xl font-bold">CONEMB / DOCCOB Hershey's</h1>
         <Button variant="outline" asChild><Link to="/integracoes/notfis-hershey">NOTFIS Hershey’s</Link></Button>
+        <Button variant="outline" asChild><Link to="/integracoes/prefatura-hershey">Pré-fatura Hershey’s</Link></Button>
         <p className="text-sm text-muted-foreground">Gera o arquivo de conhecimentos (Proceda 3.1 + CBS/IBS) apenas para conferência. Nada é enviado à Hershey's.</p>
       </div>
       <Card>
