@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -87,6 +88,7 @@ export default function Conciliacao() {
   const [importing, setImporting] = useState(false);
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [arquivo, setArquivo] = useState<File | null>(null);
+  const [layoutNotfis, setLayoutNotfis] = useState<"auto" | "hershey_rt" | "legado">("auto");
   const [clienteNome, setClienteNome] = useState("");
   const [clienteCnpj, setClienteCnpj] = useState("");
   const [numeroPref, setNumeroPref] = useState("");
@@ -200,7 +202,9 @@ export default function Conciliacao() {
         // Sniff first 1KB to choose between PREFATURA Ebenezer and NOTFIS layouts
         const headBuf = await arquivo.slice(0, 1024).arrayBuffer();
         const head = new TextDecoder("iso-8859-1").decode(headBuf);
-        if (isPrefaturaEbenezerContent(head)) {
+        if (layoutNotfis !== "auto") {
+          parsed = await parseNotfisFile(arquivo, layoutNotfis);
+        } else if (isPrefaturaEbenezerContent(head)) {
           parsed = await parsePrefaturaEbenezerFile(arquivo);
         } else if (isNotfisContent(head)) {
           parsed = await parseNotfisFile(arquivo);
@@ -262,6 +266,7 @@ export default function Conciliacao() {
       toast({ title: "Pré-fatura importada", description: `${parsed.itens.length} itens carregados.` });
       setImportDialogOpen(false);
       setArquivo(null);
+      setLayoutNotfis("auto");
       setClienteNome("");
       setClienteCnpj("");
       setNumeroPref("");
@@ -561,6 +566,19 @@ export default function Conciliacao() {
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
+                  <div className="col-span-2">
+                    <Label htmlFor="layout-notfis">Layout do arquivo TXT</Label>
+                    <Select value={layoutNotfis} onValueChange={(value) => {
+                      if (value === "auto" || value === "hershey_rt" || value === "legado") setLayoutNotfis(value);
+                    }}>
+                      <SelectTrigger id="layout-notfis"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="auto">Identificação automática</SelectItem>
+                        <SelectItem value="hershey_rt">NOTFIS Hershey’s — CBS/IBS</SelectItem>
+                        <SelectItem value="legado">NOTFIS anterior</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <div>
                     <Label>Cliente — CNPJ</Label>
                     <Input value={clienteCnpj} onChange={(e) => setClienteCnpj(e.target.value)} placeholder="00.000.000/0000-00" />

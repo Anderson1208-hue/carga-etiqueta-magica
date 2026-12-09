@@ -4,6 +4,7 @@
 // the access key (chave de acesso) embedded at the end of each 313 record.
 
 import type { PrefaturaItemRaw, PrefaturaParseResult } from "./prefatura-utils";
+import { isHersheyRtContent, parseHersheyNotfisText } from "./notfis-hershey-parser";
 
 /**
  * Reads file as Latin-1 (CP1252) since NOTFIS files don't use UTF-8.
@@ -41,8 +42,11 @@ export function isNotfisContent(text: string): boolean {
  * Parses a NOTFIS 3.1 .TXT file and returns items in the same shape used by
  * the prefatura import pipeline (parsePrefaturaExcel).
  */
-export async function parseNotfisFile(file: File): Promise<PrefaturaParseResult> {
+export async function parseNotfisFile(file: File, layout: "auto" | "hershey_rt" | "legado" = "auto"): Promise<PrefaturaParseResult> {
   const text = await readAsLatin1(file);
+  if (layout === "hershey_rt" || (layout === "auto" && isHersheyRtContent(text))) {
+    return parseHersheyNotfisText(text);
+  }
   const lines = text.split(/\r?\n/);
 
   const itens: PrefaturaItemRaw[] = [];
