@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
 import { isHersheyRtContent, parseHersheyNotfisText } from "./notfis-hershey-parser";
 import { parseNotfisFile } from "./notfis-parser";
 
@@ -58,6 +57,15 @@ describe("NOTFIS Hershey RT", () => {
   it("não associa complementos de outra NF ou destinatário", () => {
     expect(() => parseHersheyNotfisText(fixture(nf(), [header[3], line("338", 228)]))).toThrow("sem NF 313");
   });
+  it("mantém destinatários e complementos separados para duas notas", () => {
+    const second = nf([[33, "00114733"], [239, " ".repeat(44)]]);
+    const recipient = line("312", 240, [[4, "DESTINATARIO DOIS"], [44, "98765432000198"], [168, "20000-000"]]);
+    const total = line("318", 240, [[4, amount(2469.12)], [19, amount(246.90)], [49, amount(24)]]);
+    const r = parseHersheyNotfisText([...header, nf(), line("338", 228, [[4, "LOTE1"]]), recipient, second, line("338", 228, [[4, "LOTE2"]]), total].join("\n"));
+    expect(r.itens.map((item) => item.cnpj_destinatario_cliente)).toEqual(["12345678000195", "98765432000198"]);
+    expect(r.itens.map((item) => (item.raw_jsonb.registros_complementares as Record<string, unknown>[])[0].lotes_seriais)).toEqual([["LOTE1"], ["LOTE2"]]);
+    expect(r.total_valor_nf).toBe(2469.12);
+  });
   it("mantém ação E somente para conferência, sem omitir a nota ou alterar operação", () => {
     const r = parseHersheyNotfisText(fixture(nf([[213, "E"]])));
     expect(r.itens).toHaveLength(1);
@@ -77,6 +85,8 @@ describe("NOTFIS Hershey RT", () => {
   it("rejeita NF truncada sem importação parcial", () => expect(() => parseHersheyNotfisText(fixture(nf().slice(0, 342)))).toThrow("esperado 343"));
   it("rejeita peso obrigatório ausente", () => expect(() => parseHersheyNotfisText(fixture(nf([[101, "       "]])))).toThrow("Peso obrigatório"));
   it("rejeita data inexistente sem deslocamento UTC", () => expect(() => parseHersheyNotfisText(fixture(nf([[41, "31022026"]])))).toThrow("Data de emissão inválida"));
+  it("rejeita data inexistente do intercâmbio", () => expect(() => parseHersheyNotfisText(fixture().replace(header[0], line("000", 240, [[4, "HERSHEY"], [39, "EXPRESSO"], [74, "310226"], [80, "1823"], [84, "NOT091218231"]])))).toThrow("Data do intercâmbio inválida"));
+  it("rejeita hora inválida em dados complementares", () => expect(() => parseHersheyNotfisText(fixture(nf(), [line("333", 240, [[8, "0"], [17, "2560"], [48, "N"]])]))).toThrow("Hora de entrega inválida"));
   it("rejeita chave que não corresponde ao número da NF", () => expect(() => parseHersheyNotfisText(fixture(nf([[33, "00114733"]])))).toThrow("Chave não corresponde"));
   it("rejeita NF duplicada", () => expect(() => parseHersheyNotfisText(fixture(nf(), [nf()]))).toThrow("NF duplicada"));
   it("rejeita arquivo sem totalizador", () => expect(() => parseHersheyNotfisText([...header, nf()].join("\n"))).toThrow("terminar com 318"));
@@ -87,10 +97,13 @@ describe("NOTFIS Hershey RT", () => {
   it("layout explícito rejeita arquivo inválido sem recorrer ao leitor antigo", async () => {
     await expect(parseNotfisFile(fileOf(fixture(nf().slice(0, 280))), "hershey_rt")).rejects.toThrow("esperado 343");
   });
-  it("preserva o resultado do NOTFIS Hershey antigo de 282 posições enviado pelo cliente", async () => {
-    const text = readFileSync("/mnt/user-uploads/project/FRDNE_EXPRESSO_EBENEZER00000920260227_151053019.TXT", "latin1");
+  it("preserva o leitor anterior para NOTFIS Hershey de 282 posições", async () => {
+    const note = line("313", 282, [[41, "09122026"], [79, amount(12, 7)], [86, "000000000111110"], [101, "00123456"], [239, CHAVE]]);
+    const text = [...header, note].join("\r\n");
     expect(isHersheyRtContent(text)).toBe(false);
     expect(await parseNotfisFile(fileOf(text))).toEqual(await parseNotfisFile(fileOf(text), "legado"));
-    expect((await parseNotfisFile(fileOf(text))).itens.length).toBeGreaterThan(0);
+    const r = await parseNotfisFile(fileOf(text));
+    expect(r.itens[0].peso_cliente).toBe(111.11);
+    expect(r.itens[0].valor_nf_cliente).toBe(1234.56);
   });
 });

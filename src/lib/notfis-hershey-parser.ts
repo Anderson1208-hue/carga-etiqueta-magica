@@ -52,7 +52,7 @@ export function parseHersheyNotfisText(text: string): PrefaturaParseResult {
     return out;
   };
   if (!entries.length) throw new Error("NOTFIS Hershey’s vazio");
-  if (entries[0].line.slice(0, 3) !== "000" || entries.at(-1)?.line.slice(0, 3) !== "318") throw new Error("NOTFIS Hershey’s deve iniciar com 000 e terminar com 318");
+  if (entries[0].line.slice(0, 3) !== "000" || entries[entries.length - 1]?.line.slice(0, 3) !== "318") throw new Error("NOTFIS Hershey’s deve iniciar com 000 e terminar com 318");
   const counts: Record<string, number> = {};
   const itens: PrefaturaItemRaw[] = [];
   let shipper: Record<string, unknown> | null = null;
@@ -71,6 +71,7 @@ export function parseHersheyNotfisText(text: string): PrefaturaParseResult {
       required(line, number, 4, 38, "Remetente"); required(line, number, 39, 73, "Destinatário");
       const value = required(line, number, 74, 79, "Data do intercâmbio");
       if (!/^\d{6}$/.test(value)) fail(number, "Data do intercâmbio deve estar em DDMMAA");
+      date(`${value.slice(0, 4)}20${value.slice(4)}`, number, 1, 8, "Data do intercâmbio", true);
       const time = required(line, number, 80, 83, "Hora do intercâmbio");
       if (!/^(?:[01]\d|2[0-3])[0-5]\d$/.test(time)) fail(number, "Hora do intercâmbio inválida");
       required(line, number, 84, 95, "Identificação do intercâmbio");
@@ -91,6 +92,7 @@ export function parseHersheyNotfisText(text: string): PrefaturaParseResult {
       const numero = required(line, number, 33, 40, "Número da NF");
       if (!/^\d+$/.test(numero)) fail(number, "Número da NF inválido");
       const serie = field(line, 30, 32);
+      if (serie && !/^\d+$/.test(serie)) fail(number, "Série da NF inválida");
       const chave = field(line, 239, 282);
       if (chave && !/^\d{44}$/.test(chave)) fail(number, "Chave da NF deve conter 44 dígitos");
       const shipperCnpj = String(shipper?.cnpj ?? "");
@@ -149,6 +151,10 @@ export function parseHersheyNotfisText(text: string): PrefaturaParseResult {
         if (!/^[0-4]$/.test(period)) fail(number, "Tipo de período de entrega inválido");
         const calc = required(line, number, 48, 48, "Cálculo de frete diferenciado");
         if (!["S", "N"].includes(calc)) fail(number, "Cálculo de frete diferenciado deve ser S ou N");
+        for (const [start, end] of [[17, 20], [29, 32]]) {
+          const time = field(line, start, end);
+          if (time && !/^(?:[01]\d|2[0-3])[0-5]\d$/.test(time)) fail(number, "Hora de entrega inválida");
+        }
         data = { cfop: field(line, 4, 7), tipo_periodo_entrega: period, data_inicial: date(line, number, 9, 16, "Data inicial"), hora_inicial: field(line, 17, 20), data_final: date(line, number, 21, 28, "Data final"), hora_final: field(line, 29, 32), local_desembarque: field(line, 33, 47), calculo_frete_diferenciado: calc, tabela_frete: field(line, 49, 58), tipo_veiculo: field(line, 204, 208), nfs_entregues_junto: Array.from({ length: 5 }, (_, i) => ({ cnpj: field(line, 59 + 26 * i, 73 + 26 * i), serie: field(line, 74 + 26 * i, 76 + 26 * i), numero: field(line, 77 + 26 * i, 84 + 26 * i) })).filter((r) => r.cnpj || r.serie || r.numero) };
       } else if (type === "314") {
         const mercadorias = Array.from({ length: 4 }, (_, i) => {

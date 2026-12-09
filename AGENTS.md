@@ -1,4 +1,5 @@
 # Architecture rules
+- Isolate Hershey RT from legacy readers to preserve current imports.
 - Parallel registries use dedicated tables, Anderson-only RPC/RLS and bounded reads; AFTER INSERT NF/CT-e capture has no backfill and contains errors so it cannot block operations. Non-Cacau divergences use a separate report-only table/RPC, preserving Cacau label blocking.
 - CT-e imports prefilter existing CT-e/NF links in bounded queries and insert only missing links; split only the specific duplicate-link conflict on concurrent inserts, never overwrite existing freight or hide other failures.
 - The managerial agent uses only authenticated allowlisted read-only report RPCs, never operator-wide data tools or arbitrary SQL; per-user database threads have route-derived IDs and server-only message writes, with deterministic bounded reports and explicit partial-result warnings to preserve security and operational totals.
