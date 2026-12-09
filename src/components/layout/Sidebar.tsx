@@ -98,6 +98,7 @@ const integracaoItemsBase = [
   { name: "Integração IBAC", href: "/integracoes/ibac", icon: Plug },
   { name: "Integração OK Entrega", href: "/integracoes/okentrega", icon: Plug },
   { name: "Envio de Canhoto", href: "/integracoes/envio-canhoto", icon: Mail },
+  { name: "CONEMB Hershey's", href: "/integracoes/conemb-hershey", icon: Plug },
 ];
 
 const torreControleItems = [

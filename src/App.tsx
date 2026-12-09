@@ -59,6 +59,7 @@ import ProdutosChegada from "./pages/ProdutosChegada";
 import IntegracaoIbac from "./pages/IntegracaoIbac";
 import IntegracaoOkEntrega from "./pages/IntegracaoOkEntrega";
 import EnvioCanhoto from "./pages/EnvioCanhoto";
+import ConembHershey from "./pages/ConembHershey";
 import TrackingPandurata from "./pages/TrackingPandurata";
 
 import PreCte from "./pages/PreCte";
@@ -413,6 +414,7 @@ function AppRoutes() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/integracoes/ibac" element={<ProtectedRoute><IntegracaoIbac /></ProtectedRoute>} />
       <Route path="/integracoes/okentrega" element={<ProtectedRoute><IntegracaoOkEntrega /></ProtectedRoute>} />
+      <Route path="/integracoes/conemb-hershey" element={<ProtectedRoute><ConembHershey /></ProtectedRoute>} />
       <Route path="/integracoes/envio-canhoto" element={<ProtectedRoute><EnvioCanhoto /></ProtectedRoute>} />
       <Route path="/integracoes/tracking-pandurata" element={<ProtectedRoute><TrackingPandurata /></ProtectedRoute>} />
 
