@@ -137,20 +137,13 @@ Deno.serve(async req => {
   try {
     // Portal migrou para login.php8 / sys.sys.login2 (nov/2026).
     await request('/login.php8');
-    const types = await action('tipoacesso', { email: login });
-    const options = types?.resposta_dados?.dados;
-    const option = Array.isArray(options) ? options[0] : null;
-    const type = typeof option === 'string' ? option.match(/value\s*=\s*(?:["']([^"']+)["']|([^\s>]+))/i)?.slice(1).find(Boolean) : null;
-    if (!type) return json({ etapa: 'tipo_acesso', login_ok: false, resposta_aceita: types?.resposta_status?.status === 1, mensagem_portal: String(types?.resposta_status?.msg ?? '').slice(0, 120), lista_disponivel: Array.isArray(options), duracao_ms: Date.now() - started }, 502);
-    const result = await action('RedirecionarLogin', { email: login, password, pgredirect: '', cliente_id: '', elemento: '', tipoacesso: type });
-    if (result?.resposta_status?.status !== 1 || !result?.resposta_dados?.dados?.id) return json({ etapa: 'login', login_ok: false, duracao_ms: Date.now() - started }, 502);
-    const redirect = result.resposta_dados.redirect ?? {};
-    const fields: Record<string, string> = { id: String(result.resposta_dados.dados.id), camp_acesso_tipo: type, email: login, senha: password };
-    for (const [from, to] of [['cliente_id', 'cliente_id'], ['id_elemento', 'elemento_id'], ['user_id', 'user_id']]) {
-      if (redirect[from]) fields[to] = String(redirect[from]);
-    }
-    const destination = redirect.page_direciona || '/assets/application/hom.cockpit2.php8';
-    let home = await request(destination, fields);
+    // Portal (dez/2026): VerificarStatus -> RedirecionarLogin; dispositivo novo pede código por e-mail.
+    const status = await action('VerificarStatus', { email: login });
+    if (status?.resposta_status?.status !== 1 || status?.resposta_dados !== undefined) return json({ etapa: 'status_usuario', login_ok: false, situacao: typeof status?.resposta_dados?.dados === 'string' ? status.resposta_dados.dados.slice(0, 30) : null, mensagem_portal: String(status?.resposta_status?.msg ?? '').slice(0, 120), duracao_ms: Date.now() - started }, 502);
+    const result = await action('RedirecionarLogin', { email: login, password, pgredirect: '', cliente_id: '', elemento: '', dispConf: 'true', codValida: '' });
+    const destination = result?.resposta_status?.status === 1 ? result?.resposta_dados?.pgredirect : undefined;
+    if (!destination) return json({ etapa: result?.resposta_dados?.conf === 'N' ? 'codigo_confirmacao' : 'login', login_ok: false, mensagem_portal: String(result?.resposta_status?.msg ?? '').slice(0, 120), duracao_ms: Date.now() - started }, 502);
+    let home = await request(String(destination));
     for (let i = 0; i < 4 && home.response.headers.has('location'); i++) home = await request(home.response.headers.get('location') ?? '/login.php8');
     home = await request('/assets/application/cons.documento2.php8');
     const portalCode = (value: unknown) => JSON.stringify(value)?.match(/\b(?:SYS-AJAX|CONS-DOCUMENTO28)-\d{2,3}\b/)?.[0] ?? null;
