@@ -302,7 +302,7 @@ export default function DivergenciaClientes({ embedded = false, embarcador }: { 
                       <TableCell><Badge variant={d.status === "SOBRA" || d.status === "AVARIA" ? "secondary" : "destructive"}>{d.status}</Badge></TableCell>
                       <TableCell className="text-xs">{d.retorno_cd ?? "—"}</TableCell><TableCell>{d.fotos.length}</TableCell>
                       <TableCell className="text-xs">{d.criado_por_nome}<br />{new Date(d.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</TableCell>
-                      <TableCell><div className="flex"><EditarDivergenciaDialog linha={d} origem="clientes" onSaved={() => { setPacotes([]); qc.invalidateQueries({ queryKey: ["div-clientes", cargaId] }); }} />{isAdmin && <Button size="sm" variant="ghost" onClick={() => cancelar(d)} title="Cancelar lançamento"><Ban className="h-4 w-4" /></Button>}</div></TableCell>
+                      <TableCell><div className="flex"><EditarDivergenciaDialog linha={d} origem="clientes" onSaved={() => { setPacotes([]); qc.invalidateQueries({ queryKey: ["div-clientes", cargaId] }); }} />{<Button size="sm" variant="ghost" onClick={() => cancelar(d)} title="Cancelar lançamento"><Ban className="h-4 w-4" /></Button>}</div></TableCell>
                     </TableRow>
                   ))}
                   {!itens.length && <TableRow><TableCell colSpan={12} className="text-center text-muted-foreground">Nenhuma ocorrência nesta carreta</TableCell></TableRow>}

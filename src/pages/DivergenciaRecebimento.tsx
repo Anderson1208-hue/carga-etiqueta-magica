@@ -472,7 +472,7 @@ export default function DivergenciaRecebimento({ embedded = false, embarcador }:
                         <TableCell className="text-right">{d.tipo === "falta_total" ? "todas" : d.quantidade}</TableCell>
                         <TableCell>{d.fotos.length}</TableCell>
                         <TableCell className="text-xs">{d.criado_por_nome}<br />{new Date(d.criado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}</TableCell>
-                        <TableCell><div className="flex"><EditarDivergenciaDialog linha={d} origem="cacau" onSaved={() => { setPacotes([]); qc.invalidateQueries({ queryKey: ["divergencias-recebimento"] }); }} />{isAdmin && <Button size="sm" variant="ghost" onClick={() => cancelar(d)} title="Cancelar lançamento"><Ban className="h-4 w-4" /></Button>}</div></TableCell>
+                        <TableCell><div className="flex"><EditarDivergenciaDialog linha={d} origem="cacau" onSaved={() => { setPacotes([]); qc.invalidateQueries({ queryKey: ["divergencias-recebimento"] }); }} />{<Button size="sm" variant="ghost" onClick={() => cancelar(d)} title="Cancelar lançamento"><Ban className="h-4 w-4" /></Button>}</div></TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
