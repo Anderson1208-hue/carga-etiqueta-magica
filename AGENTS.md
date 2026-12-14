@@ -8,7 +8,6 @@
 - OK Entrega scheduled validation uses a dedicated authenticated consultation endpoint, never the enqueue/transmission job; gate dispatch with the existing RJ business-day calendar to avoid holiday calls, select routing dates through the current Brasília day and page deterministically, preserving original occurrence IDs.
 - OK Entrega rejected-photo corrections stage a unique storage object without changing the operational POD, require server-validated approved-operator access and a conditional rejected-row reservation, and transmit only on explicit confirmation; preserve historical images and portal responses and never automatically retry a corrected submission.
 
-- OK Entrega login: VerificarStatus -> RedirecionarLogin; a new-device e-mail code stops the consult, never bypassed.
 - OK Entrega portal consultation is isolated from image transmission; authenticate approved operators and return only allowlisted business data, never portal HTML or authentication responses, to prevent credential leakage and accidental retransmission.
 - OK Entrega portal parsing uses a tested shared parser for document-link IDs and validation-result arrays; mirror the portal's actual fields rather than assuming HTML quoting or scalar statuses.
 - OK Entrega validation updates verify the original transmitted occurrence belongs to the document and authorized routing date, then read the latest uniquely dated delivery occurrence including manual portal corrections; retain the original transmission ID and never infer approval from unknown or ambiguous results.
@@ -35,4 +34,4 @@
 - Cancelled Pandurata pending cargas are soft-excluded by RPC, never deleted, so the robot skips them.
 - Pending Pandurata PDFs export the currently filtered list client-side, avoiding portal calls.
 - Product register is auto-filled from imported NF items (insert-missing only, errors swallowed) and never overwrites existing products, so manual weight/cubage/chocolate data stay intact; NF insert likewise creates missing shipper/recipient and a first recipient address.
-- OK Entrega validation now comes from the official API (okentrega-api-retorno, called by integracao-guardiao): it returns only changes since the last call and requires 2h between calls, so every response is stored in okentrega_api_retornos before being applied in batches (reprocessable by id); the portal-login consult is legacy because of 2FA in Jan/2027.
+- OK Entrega validation uses the official API (okentrega-api-retorno via integracao-guardiao): delta-only, 2h minimum, so store each response in okentrega_api_retornos before batch-applying; portal login is legacy (2FA Jan/2027).
