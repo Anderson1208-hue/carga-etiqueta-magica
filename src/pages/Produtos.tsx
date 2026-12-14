@@ -172,7 +172,12 @@ export default function Produtos() {
     const q = search.trim().toLowerCase();
     return produtos.filter((p) => {
       if (!showInactive && !p.ativo) return false;
-      if (embFilter !== "todos" && p.embarcador_id !== embFilter) return false;
+      if (embFilter !== "todos" && p.embarcador_id !== embFilter) {
+        const emb = embarcadores.find((e) => e.id === embFilter);
+        const raiz = (v?: string | null) => (v ?? "").replace(/\D/g, "").slice(0, 8);
+        const pc = raiz((p as { cnpj_embarcador?: string | null }).cnpj_embarcador);
+        if (p.embarcador_id || !emb || !pc || pc !== raiz(emb.cnpj)) return false;
+      }
       if (!q) return true;
       return (
         p.codigo?.toLowerCase().includes(q) ||
@@ -181,7 +186,7 @@ export default function Produtos() {
         p.marca?.toLowerCase().includes(q)
       );
     });
-  }, [produtos, search, embFilter, showInactive]);
+  }, [produtos, search, embFilter, showInactive, embarcadores]);
 
   const semCubagem = produtos.filter((p) => p.ativo && !p.volume_m3).length;
   const semPaletizacao = produtos.filter((p) => p.ativo && !p.caixas_por_pallet).length;
