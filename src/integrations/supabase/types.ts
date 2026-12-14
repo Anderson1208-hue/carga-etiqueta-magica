@@ -3702,6 +3702,40 @@ export type Database = {
           },
         ]
       }
+      okentrega_api_retornos: {
+        Row: {
+          atualizados: number
+          consultado_em: string
+          erro: string | null
+          http_status: number | null
+          id: string
+          itens: Json | null
+          nao_encontrados: number
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          atualizados?: number
+          consultado_em?: string
+          erro?: string | null
+          http_status?: number | null
+          id?: string
+          itens?: Json | null
+          nao_encontrados?: number
+          total?: number
+        }
+        Update: {
+          atualizados?: number
+          consultado_em?: string
+          erro?: string | null
+          http_status?: number | null
+          id?: string
+          itens?: Json | null
+          nao_encontrados?: number
+          total?: number
+        }
+        Relationships: []
+      }
       okentrega_config: {
         Row: {
           ambiente: string

@@ -6,7 +6,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors'
 
 const MAX_TENTATIVAS = 5
 const ALVOS: Record<string, { fn: string; body: unknown; nome: string }> = {
-  okentrega: { fn: 'okentrega-consultar', body: { acao: 'lote' }, nome: 'OK Entrega (Pandurata)' },
+  okentrega: { fn: 'okentrega-api-retorno', body: {}, nome: 'OK Entrega (Pandurata)' },
   ibac: { fn: 'ibac-portal-consultar', body: {}, nome: 'Cacau Show (IBAC/IBAE)' },
 }
 const json = (b: unknown, s = 200) =>

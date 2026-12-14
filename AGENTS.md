@@ -35,3 +35,4 @@
 - Cancelled Pandurata pending cargas are soft-excluded by RPC, never deleted, so the robot skips them.
 - Pending Pandurata PDFs export the currently filtered list client-side, avoiding portal calls.
 - Product register is auto-filled from imported NF items (insert-missing only, errors swallowed) and never overwrites existing products, so manual weight/cubage/chocolate data stay intact; NF insert likewise creates missing shipper/recipient and a first recipient address.
+- OK Entrega validation now comes from the official API (okentrega-api-retorno, called by integracao-guardiao): it returns only changes since the last call and requires 2h between calls, so every response is stored in okentrega_api_retornos before being applied in batches (reprocessable by id); the portal-login consult is legacy because of 2FA in Jan/2027.
