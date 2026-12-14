@@ -149,7 +149,7 @@ export default function Produtos() {
         codigo: p.codigo.trim(),
         descricao: p.descricao.trim(),
         embarcador_id: p.embarcador_id || null,
-        cnpj_embarcador: emb?.cnpj ?? null,
+        cnpj_embarcador: emb?.cnpj ?? (p as { cnpj_embarcador?: string | null }).cnpj_embarcador ?? null,
         rascunho: false,
       } as never;
       if (p.id) {
