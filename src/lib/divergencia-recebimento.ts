@@ -30,3 +30,24 @@ export function linhasModeloCacau(
   }
   return out;
 }
+
+/** Modelo Cacau "Divergência de carregamento CS" (Planilha1 A–M). Conferente do transportador não é registrado no sistema. */
+export function linhasModeloCacauCarregamento(
+  itens: DivergenciaRow[],
+  ctx: { numeroCarga: string; emissaoPorNf: Record<string, string | null>; itensPorNf: Record<string, ItemNf[]> },
+): (string | number | Date)[][] {
+  const out: (string | number | Date)[][] = [];
+  const num = (v: string) => (/^\d{1,15}$/.test(v) ? Number(v) : v);
+  const carga = ctx.numeroCarga.split(/\s*[-–/,]\s*/).filter(Boolean).map(num);
+  const transporte = carga.length === 1 ? carga[0] : carga.join(", ");
+  for (const d of itens) {
+    const nf = d.tipo === "sobra" || !d.numero_nf ? "-" : num(d.numero_nf);
+    const oc = d.tipo === "avaria" ? "AVARIA" : d.tipo === "sobra" ? "SOBRA" : "FALTA";
+    const linha = (cod: string, desc: string, qtd: number) =>
+      out.push(["CACAU SHOW", dataSo(ctx.emissaoPorNf[d.numero_nf]), dataSo(d.criado_em), "NÃO", "_", transporte, nf, "SP", num(cod), desc, qtd, oc, d.observacao ?? ""]);
+    if (d.tipo === "falta_total") {
+      for (const it of ctx.itensPorNf[d.numero_nf] ?? []) linha(semZeros(it.c_prod), it.x_prod, Math.ceil(Number(it.q_com) || 0));
+    } else linha(semZeros(d.c_prod), d.x_prod ?? "", d.quantidade);
+  }
+  return out;
+}

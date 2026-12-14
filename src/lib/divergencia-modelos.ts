@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
-import { linhasModeloCacau, type DivergenciaRow, type ItemNf } from "./divergencia-recebimento";
+import { linhasModeloCacauCarregamento, type DivergenciaRow, type ItemNf } from "./divergencia-recebimento";
 import { linhasDocile, linhasProtocolo, planilhaHersheys, type DivergenciaCliente } from "./divergencia-clientes";
 
 /** Preenche os modelos originais enviados pelos clientes (formatação, logos e listas preservados). */
@@ -91,24 +91,20 @@ export async function gerarDocile(itens: DivergenciaCliente[], ctx: { dataColeta
   return buf(wb);
 }
 
-/** Cacau Show (IBAC/IBAE) — modelo original "DIVERGÊNCIA T - CARGA" (aba BASE A–O; demais abas preservadas). */
+/** Cacau Show (IBAC/IBAE) — modelo "Divergência de carregamento CS" (Planilha1 A–M). */
 export async function gerarCacau(
   itens: DivergenciaRow[],
   ctx: { numeroCarga: string; placa: string; emissaoPorNf: Record<string, string | null>; itensPorNf: Record<string, ItemNf[]> },
 ) {
-  const wb = await abrir("cacau.xlsx");
-  const ws = wb.getWorksheet("BASE") ?? wb.worksheets[0];
-  const linhas = linhasModeloCacau(itens, ctx);
-  const estilo = (col: number) => ({ ...ws.getRow(2).getCell(col).style });
-  const estilos = Array.from({ length: 15 }, (_, j) => estilo(j + 1));
-  for (let r = 2; r <= Math.max(ws.rowCount, linhas.length + 1); r++) for (let c = 1; c <= 15; c++) ws.getRow(r).getCell(c).value = null;
+  const wb = await abrir("cacau-carregamento.xlsx");
+  const ws = wb.getWorksheet("Planilha1") ?? wb.worksheets[0];
+  const linhas = linhasModeloCacauCarregamento(itens, ctx);
+  const N = 13;
+  const estilos = Array.from({ length: N }, (_, j) => ({ ...ws.getRow(2).getCell(j + 1).style }));
+  for (let r = 2; r <= Math.max(ws.rowCount, linhas.length + 1); r++) for (let c = 1; c <= N; c++) ws.getRow(r).getCell(c).value = null;
   linhas.forEach((l, i) => {
     const row = ws.getRow(2 + i);
-    l.forEach((v, j) => {
-      const c = row.getCell(j + 1);
-      c.style = estilos[j];
-      c.value = v === "" ? null : v;
-    });
+    l.forEach((v, j) => { const c = row.getCell(j + 1); c.style = estilos[j]; c.value = v === "" ? null : v; });
     row.commit();
   });
   return buf(wb);
