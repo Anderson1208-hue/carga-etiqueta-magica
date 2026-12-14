@@ -121,13 +121,21 @@ export default function Produtos() {
   const { data: produtos = [], isLoading } = useQuery({
     queryKey: ["produtos"],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("produtos")
-        .select("*")
-        .order("descricao")
-        .limit(5000);
-      if (error) throw error;
-      return data as unknown as Produto[];
+      // A API devolve no máximo 1000 linhas por chamada: paginar de forma determinística.
+      const all: Produto[] = [];
+      const page = 1000;
+      for (let from = 0; ; from += page) {
+        const { data, error } = await supabase
+          .from("produtos")
+          .select("*")
+          .order("descricao")
+          .order("id")
+          .range(from, from + page - 1);
+        if (error) throw error;
+        all.push(...((data ?? []) as unknown as Produto[]));
+        if (!data || data.length < page) break;
+      }
+      return all;
     },
   });
 
