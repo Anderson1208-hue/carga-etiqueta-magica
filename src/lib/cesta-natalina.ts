@@ -4,11 +4,18 @@
 // Regra (Anderson 16/10/2026): toda NF de cesta traz "Emb./Embalagem Cesta"; um tipo de cesta por NF.
 export const CESTA_REGEX = /\b(emb\.?|embalagem)\s*cesta\b/i;
 
+// Caixa natalina corporativa (Cacau, Anderson 15/12/2026): a própria caixa é o volume (un. CX);
+// os demais itens da NF vão dentro dela. A quantidade de caixas é a do item, não o <qVol>.
+export const CAIXA_NATALINA_REGEX = /\bcaixa\s+natalina\s+corporativa\b/i;
+const ehCaixaNatalina = (x: string | null | undefined) => CAIXA_NATALINA_REGEX.test(String(x ?? ""));
+
 export function isNfCesta(xProds: (string | null | undefined)[]): boolean {
   return xProds.some((x) => CESTA_REGEX.test(String(x ?? "")));
 }
 
 export function itensConferencia<T>(itens: T[], getXProd: (i: T) => string | null | undefined): T[] {
+  const caixas = itens.filter((i) => ehCaixaNatalina(getXProd(i)));
+  if (caixas.length > 0) return caixas;
   const cestas = itens.filter((i) => CESTA_REGEX.test(String(getXProd(i) ?? "")));
   return cestas.length > 0 ? cestas.slice(0, 1) : itens;
 }
@@ -44,6 +51,8 @@ export function itensCaixasNf(
   qtdVolumes: number | null | undefined,
 ): { q_com: number }[] {
   const lista = itens || [];
+  const caixas = lista.filter((i) => ehCaixaNatalina(i.x_prod));
+  if (caixas.length > 0) return caixas.map((i) => ({ q_com: Number(i.q_com) }));
   if (qtdVolumes && qtdVolumes > 0 && isNfCesta(lista.map((i) => i.x_prod))) return [{ q_com: qtdVolumes }];
   return lista.map((i) => ({ q_com: Number(i.q_com) }));
 }

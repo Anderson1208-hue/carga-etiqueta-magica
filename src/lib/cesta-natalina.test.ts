@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { itensConferencia, itensNotaDeCarga } from "./cesta-natalina";
+import { itensConferencia, itensNotaDeCarga, caixasNf } from "./cesta-natalina";
 
 const x = (i: { x: string; q: number }) => i.x;
 const q = (i: { x: string; q: number }) => i.q;
@@ -30,4 +30,24 @@ _it("NF de cesta conta o total de caixas da nota no resumo (NF 767027 = 18)", ()
   const itens = [{ q_com: 108, x_prod: "EMB. CESTA BAUDUCCO 15 ITENS" }, ...Array.from({ length: 7 }, () => ({ q_com: 108, x_prod: "PANETTONE" }))];
   _expect(_caixasNf({ itens_nf: itens, qtd_volumes: 18 })).toBe(18);
   _expect(_caixasNf({ itens_nf: [{ q_com: 5, x_prod: "WAFER" }], qtd_volumes: 2 })).toBe(5);
+});
+
+describe("caixa natalina corporativa", () => {
+  const itens = [
+    { x_prod: "BISCOITO COBERTO AO LEITE 100GX15UN", q_com: 15 },
+    { x_prod: "PANETTONE GOTAS 450GX18UN", q_com: 15 },
+    { x_prod: "CAIXA NATALINA CORPORATIVA P 1,13KG", q_com: 5 },
+  ];
+  it("conta só as caixas, sem os produtos de dentro", () => {
+    expect(caixasNf({ itens_nf: itens, qtd_volumes: null })).toBe(5);
+    expect(caixasNf({ itens_nf: itens, qtd_volumes: 80 })).toBe(5);
+  });
+  it("Nota de Carga mostra só a linha da caixa com a quantidade dela", () => {
+    const r = itensNotaDeCarga(itens, (i) => i.x_prod, (i) => i.q_com, null);
+    expect(r).toHaveLength(1);
+    expect(r[0].qtdCaixas).toBe(5);
+  });
+  it("nota comum continua contando todos os itens", () => {
+    expect(caixasNf({ itens_nf: itens.slice(0, 2), qtd_volumes: null })).toBe(30);
+  });
 });
