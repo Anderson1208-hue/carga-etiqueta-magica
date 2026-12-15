@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { aplicarPeriodoAgendamento } from "@/lib/agendamento-periodo";
+import { aplicarPeriodoAgendamento, filtroEmbarcadorAgendamento } from "@/lib/agendamento-periodo";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -168,6 +169,25 @@ export default function Agendamento() {
   const [searchParams, setSearchParams] = useSearchParams();
   const dataInicial = searchParams.get("agendaInicio") || "";
   const dataFinal = searchParams.get("agendaFim") || "";
+  const embarcadorFiltro = searchParams.get("agendaEmbarcador") || "todos";
+  const { data: embarcadores = [], isError: erroEmbarcadores } = useQuery({
+    queryKey: ["agendamento-embarcadores"],
+    queryFn: async () => {
+      const todos: { cnpj: string; razao_social: string }[] = [];
+      let offset = 0;
+      while (true) {
+        const { data, error } = await supabase.from("embarcadores")
+          .select("cnpj, razao_social").order("razao_social").order("id")
+          .range(offset, offset + 199);
+        if (error) throw error;
+        if (!data?.length) break;
+        todos.push(...data);
+        offset += data.length;
+      }
+      return todos;
+    },
+    staleTime: 300_000,
+  });
   const periodoInvalido = !!(dataInicial && dataFinal && dataInicial > dataFinal);
   const ultimaConsulta = useRef(0);
   function alterarPeriodo(campo: "agendaInicio" | "agendaFim", valor: string) {
@@ -208,7 +228,7 @@ export default function Agendamento() {
       return;
     }
     loadAgendamentos();
-  }, [dataInicial, dataFinal]);
+  }, [dataInicial, dataFinal, embarcadorFiltro]);
 
   // Clear selection when results change (only on new search)
   useEffect(() => {
@@ -221,7 +241,9 @@ export default function Agendamento() {
     try {
       const query = supabase
         .from("agendamentos")
-        .select("id, nf_id, status, data_agendamento, observacao, ocorrencia, created_at");
+        .select("id, nf_id, status, data_agendamento, observacao, ocorrencia, created_at, notas_fiscais(cnpj_emitente)");
+      const filtroEmbarcador = filtroEmbarcadorAgendamento(embarcadorFiltro);
+      if (filtroEmbarcador) query.eq("notas_fiscais.cnpj_emitente", filtroEmbarcador.valor).not("notas_fiscais", "is", null);
       const { data, error } = await aplicarPeriodoAgendamento(query, dataInicial, dataFinal)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
@@ -888,6 +910,21 @@ export default function Agendamento() {
           <CardContent>
             <div className="flex flex-wrap items-end gap-3 mb-4">
               <div className="space-y-1">
+                <Label htmlFor="agenda-embarcador">Embarcador</Label>
+                <Select value={embarcadorFiltro} onValueChange={valor => setSearchParams(prev => {
+                  const next = new URLSearchParams(prev);
+                  if (valor === "todos") next.delete("agendaEmbarcador");
+                  else next.set("agendaEmbarcador", valor);
+                  return next;
+                }, { replace: true })}>
+                  <SelectTrigger id="agenda-embarcador" className="w-[280px] max-w-full"><SelectValue placeholder="Todos os embarcadores" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os embarcadores</SelectItem>
+                    {embarcadores.map(e => <SelectItem key={e.cnpj} value={e.cnpj}>{e.razao_social} — {e.cnpj}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
                 <Label htmlFor="agenda-inicio">Data inicial da agenda</Label>
                 <Input id="agenda-inicio" type="date" value={dataInicial} max={dataFinal || undefined} onChange={e => alterarPeriodo("agendaInicio", e.target.value)} />
               </div>
@@ -902,6 +939,7 @@ export default function Agendamento() {
                 return next;
               }, { replace: true })}>Limpar período</Button>}
             </div>
+            {erroEmbarcadores && <p role="alert" className="text-sm text-destructive mb-3">Não foi possível carregar os embarcadores.</p>}
             <p className="text-xs text-muted-foreground mb-3">Até 200 registros mais recentes do período. Sem período, inclui agendas sem data.</p>
             {periodoInvalido && <p role="alert" className="text-sm text-destructive mb-3">A data final deve ser igual ou posterior à data inicial.</p>}
             {loadingAgendamentos ? (

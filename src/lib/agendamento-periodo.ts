@@ -4,3 +4,8 @@ export function aplicarPeriodoAgendamento<T extends { gte: (campo: string, valor
   if (fim) query = query.lte("data_agendamento", fim);
   return query;
 }
+
+/** Use the invoice shipper, not the carrier named on its CT-e. */
+export function filtroEmbarcadorAgendamento(cnpj: string) {
+  return cnpj === "todos" ? null : { campo: "notas_fiscais.cnpj_emitente", valor: cnpj };
+}

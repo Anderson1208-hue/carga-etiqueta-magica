@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aplicarPeriodoAgendamento } from "./agendamento-periodo";
+import { aplicarPeriodoAgendamento, filtroEmbarcadorAgendamento } from "./agendamento-periodo";
 
 function consulta(datas: (string | null)[]) {
   return {
@@ -22,5 +22,14 @@ describe("período da agenda", () => {
   });
   it("sem período preserva todos os registros, inclusive sem data", () => {
     expect(aplicarPeriodoAgendamento(consulta(datas), "", "").datas).toEqual(datas);
+  });
+});
+
+describe("embarcador da agenda", () => {
+  it("filtra pelo CNPJ do emitente da NF", () => {
+    expect(filtroEmbarcadorAgendamento("31598974000142")).toEqual({ campo: "notas_fiscais.cnpj_emitente", valor: "31598974000142" });
+  });
+  it("todos não restringe os registros", () => {
+    expect(filtroEmbarcadorAgendamento("todos")).toBeNull();
   });
 });
