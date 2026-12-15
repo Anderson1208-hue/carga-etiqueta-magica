@@ -67,14 +67,14 @@ function dt8(l: string, a: number, linha: number, campo: string): string | null 
 }
 const MIN: Record<string, number> = { "000": 95, "390": 17, "391": 18, "392": 59, "393": 168, "394": 228, "396": 14, "399": 33 };
 
-export function parsePrefaturaHersheyText(text: string): PrefaturaHershey {
+/** Lê o arquivo aceitando uma ou mais pré-faturas (um registro 392 para cada). */
+export function parsePrefaturasHersheyText(text: string): PrefaturaHershey[] {
   const lines = text.split(/\r?\n/).map((l) => l.replace(/\r$/, "")).filter((l) => l.trim());
   if (!lines.length || !lines[0].startsWith("000")) throw new Error("Arquivo não começa pelo registro 000");
-  const r: PrefaturaHershey = {
-    remetente: "", destinatario: "", intercambio: "", cnpjEmpresa: "", empresa: "", numero: "", inicioEmbarque: null,
-    dataPagamento: null, qtdDocumentos: null, valorTotal: 0, acao: "", docs: [], totalArquivo: 0, qtdPrefaturas: 0, avisos: [],
-  };
-  let viu392 = false, viu399 = false;
+  const cab = { remetente: "", destinatario: "", intercambio: "", cnpjEmpresa: "", empresa: "" };
+  const lista: PrefaturaHershey[] = [];
+  let r: PrefaturaHershey | null = null;
+  let viu399 = false, totalArquivo = 0, qtdPrefaturas = 0;
   let atual: DocPrefat | null = null;
   lines.forEach((l, i) => {
     const n = i + 1;
@@ -84,21 +84,22 @@ export function parsePrefaturaHersheyText(text: string): PrefaturaHershey {
     if (l.length < MIN[tipo]) throw new Error(`Linha ${n}: registro ${tipo} truncado (${l.length} posições)`);
     switch (tipo) {
       case "000": if (n !== 1) throw new Error(`Linha ${n}: 000 fora da primeira linha`);
-        r.remetente = tx(l, 4, 38); r.destinatario = tx(l, 39, 73); r.intercambio = tx(l, 84, 95); break;
+        cab.remetente = tx(l, 4, 38); cab.destinatario = tx(l, 39, 73); cab.intercambio = tx(l, 84, 95); break;
       case "390": break;
-      case "391": r.cnpjEmpresa = dig(l, 4, 18); r.empresa = tx(l, 34, 73); break;
+      case "391": cab.cnpjEmpresa = dig(l, 4, 18); cab.empresa = tx(l, 34, 73); break;
       case "392":
-        if (viu392) throw new Error(`Linha ${n}: mais de uma pré-fatura no arquivo (não suportado)`);
-        viu392 = true;
-        r.numero = tx(l, 4, 23).replace(/^0+(?=\d)/, "");
-        r.inicioEmbarque = dt8(l, 24, n, "Início de embarque");
-        r.dataPagamento = dt8(l, 32, n, "Data de pagamento");
-        r.qtdDocumentos = tx(l, 40, 43) ? nm(l, 40, 43, n, "Qtd. documentos", 0) : null;
-        r.valorTotal = nm(l, 44, 58, n, "Valor total");
-        r.acao = tx(l, 59, 59);
+        atual = null;
+        r = {
+          ...cab, numero: tx(l, 4, 23).replace(/^0+(?=\d)/, ""),
+          inicioEmbarque: dt8(l, 24, n, "Início de embarque"), dataPagamento: dt8(l, 32, n, "Data de pagamento"),
+          qtdDocumentos: tx(l, 40, 43) ? nm(l, 40, 43, n, "Qtd. documentos", 0) : null,
+          valorTotal: nm(l, 44, 58, n, "Valor total"), acao: tx(l, 59, 59),
+          docs: [], totalArquivo: 0, qtdPrefaturas: 0, avisos: [],
+        };
+        lista.push(r);
         break;
       case "393":
-        if (!viu392) throw new Error(`Linha ${n}: CT-e antes da pré-fatura (392)`);
+        if (!r) throw new Error(`Linha ${n}: CT-e antes da pré-fatura (392)`);
         atual = {
           linha: n, cnpjTransportadora: dig(l, 4, 18), serieCte: tx(l, 52, 56).replace(/^0+(?=\d)/, ""),
           numeroCte: tx(l, 57, 68).replace(/^0+(?=\d)/, ""), emissaoCte: dt8(l, 69, n, "Emissão do CT-e"),
@@ -133,25 +134,36 @@ export function parsePrefaturaHersheyText(text: string): PrefaturaHershey {
         break;
       }
       case "399": viu399 = true;
-        r.totalArquivo = nm(l, 4, 18, n, "Total do arquivo");
-        r.qtdPrefaturas = nm(l, 19, 33, n, "Qtd. pré-faturas");
+        totalArquivo = nm(l, 4, 18, n, "Total do arquivo");
+        qtdPrefaturas = nm(l, 19, 33, n, "Qtd. pré-faturas");
         break;
     }
   });
-  if (!viu392) throw new Error("Arquivo sem pré-fatura (392)");
+  if (!lista.length) throw new Error("Arquivo sem pré-fatura (392)");
   if (!viu399) throw new Error("Arquivo sem totais (399)");
-  r.docs.forEach((d) => { if (!d.valores) throw new Error(`Linha ${d.linha}: CT-e sem registro 394`); });
-  const soma = r.docs.reduce((s, d) => s + d.freteEmbarcador, 0);
-  if (Math.abs(r.totalArquivo - r.valorTotal) > 0.009) r.avisos.push(`Total do arquivo (399) difere do total da pré-fatura (392)`);
-  if (Math.abs(soma - r.valorTotal) > 0.009) r.avisos.push(`Soma do frete dos CT-es (${soma.toFixed(2)}) difere do total da pré-fatura (${r.valorTotal.toFixed(2)})`);
-  if (r.qtdDocumentos !== null && r.qtdDocumentos !== r.docs.length) r.avisos.push(`Quantidade de documentos informada (${r.qtdDocumentos}) difere da encontrada (${r.docs.length})`);
-  if (r.qtdPrefaturas !== 1) r.avisos.push(`Quantidade de pré-faturas no 399 = ${r.qtdPrefaturas}`);
-  if (r.acao === "E") r.avisos.push("Pré-fatura marcada como EXCLUSÃO: somente conferência");
-  if (r.docs.some((d) => !d.numeroCte)) r.avisos.push("Há documentos sem número de CT-e: não podem ser conferidos");
-  return r;
+  const somaPre = lista.reduce((s, p) => s + p.valorTotal, 0);
+  for (const p of lista) {
+    Object.assign(p, cab, { totalArquivo, qtdPrefaturas });
+    p.docs.forEach((d) => { if (!d.valores) throw new Error(`Linha ${d.linha}: CT-e sem registro 394`); });
+    const soma = p.docs.reduce((s, d) => s + d.freteEmbarcador, 0);
+    if (Math.abs(totalArquivo - somaPre) > 0.009) p.avisos.push(lista.length === 1 ? `Total do arquivo (399) difere do total da pré-fatura (392)` : `Total do arquivo (399) difere da soma das pré-faturas (392)`);
+    if (Math.abs(soma - p.valorTotal) > 0.009) p.avisos.push(`Soma do frete dos CT-es (${soma.toFixed(2)}) difere do total da pré-fatura (${p.valorTotal.toFixed(2)})`);
+    if (p.qtdDocumentos !== null && p.qtdDocumentos !== p.docs.length) p.avisos.push(`Quantidade de documentos informada (${p.qtdDocumentos}) difere da encontrada (${p.docs.length})`);
+    if (qtdPrefaturas !== lista.length) p.avisos.push(`Quantidade de pré-faturas no 399 = ${qtdPrefaturas}, encontradas ${lista.length}`);
+    if (p.acao === "E") p.avisos.push("Pré-fatura marcada como EXCLUSÃO: somente conferência");
+    if (p.docs.some((d) => !d.numeroCte)) p.avisos.push("Arquivo sem número de CT-e: conferência feita pelas notas fiscais");
+  }
+  return lista;
 }
 
-export interface CteSistema { serie: string; numero: string; chave: string; valorTotal: number; vIcms: number; cbs: number | null; ibsUf: number | null; ibsMun: number | null }
+/** Compatibilidade: arquivo com uma única pré-fatura. */
+export function parsePrefaturaHersheyText(text: string): PrefaturaHershey {
+  const lista = parsePrefaturasHersheyText(text);
+  if (lista.length > 1) throw new Error("Mais de uma pré-fatura no arquivo: use parsePrefaturasHersheyText");
+  return lista[0];
+}
+
+export interface CteSistema { serie: string; numero: string; chave: string; valorTotal: number; vIcms: number; cbs: number | null; ibsUf: number | null; ibsMun: number | null; nfs?: string[] /* números das NFs do CT-e */ }
 export interface LinhaConferencia { doc: DocPrefat | null; cte: CteSistema | null; status: "ok" | "divergente" | "nao_encontrado" | "fora_prefatura"; diferencas: string[] }
 
 const dif = (a: number, b: number) => Math.abs(a - b) > 0.009;
@@ -159,12 +171,32 @@ export function conferirPrefatura(p: PrefaturaHershey, ctes: CteSistema[]): Linh
   const key = (s: string, n: string) => `${Number(s || 0)}-${Number(n || 0)}`;
   const mapa = new Map(ctes.map((c) => [key(c.serie, c.numero), c]));
   const usados = new Set<string>();
+  const porNf = new Map<number, CteSistema[]>();
+  for (const c of ctes) for (const nf of c.nfs ?? []) { const k = Number(nf); porNf.set(k, [...(porNf.get(k) ?? []), c]); }
   const out: LinhaConferencia[] = p.docs.map((d) => {
-    const k = key(d.serieCte, d.numeroCte);
-    const c = d.numeroCte ? mapa.get(k) ?? null : null;
-    if (!c) return { doc: d, cte: null, status: "nao_encontrado", diferencas: [] };
-    usados.add(k);
     const ds: string[] = [];
+    let c: CteSistema | null = null;
+    if (d.numeroCte) c = mapa.get(key(d.serieCte, d.numeroCte)) ?? null;
+    else if (d.nfs.length) {
+      // Sem número de CT-e na pré-fatura: localizar o CT-e pelas notas fiscais do documento.
+      const achados = new Set<CteSistema>();
+      const semCte: string[] = [];
+      for (const nf of d.nfs) {
+        const cs = porNf.get(Number(nf.numero)) ?? [];
+        if (!cs.length) semCte.push(nf.numero);
+        cs.forEach((x) => achados.add(x));
+      }
+      if (achados.size > 1) return { doc: d, cte: null, status: "divergente", diferencas: [`Notas em mais de um CT-e: ${[...achados].map((x) => x.numero).join(", ")}`] };
+      c = [...achados][0] ?? null;
+      if (c) {
+        if (semCte.length) ds.push(`Notas sem CT-e no sistema: ${semCte.join(", ")}`);
+        const doDoc = new Set(d.nfs.map((x) => Number(x.numero)));
+        const extras = (c.nfs ?? []).filter((x) => !doDoc.has(Number(x)));
+        if (extras.length) ds.push(`CT-e tem notas fora deste documento: ${extras.map((x) => Number(x)).join(", ")}`);
+      }
+    }
+    if (!c) return { doc: d, cte: null, status: "nao_encontrado", diferencas: [] };
+    usados.add(key(c.serie, c.numero));
     const brl = (v: number) => v.toFixed(2).replace(".", ",");
     if (dif(d.freteEmbarcador, c.valorTotal)) ds.push(`Frete Hershey ${brl(d.freteEmbarcador)} × CT-e ${brl(c.valorTotal)}`);
     if (d.freteConhecimento && dif(d.freteConhecimento, c.valorTotal)) ds.push(`Frete do CT-e na pré-fatura ${brl(d.freteConhecimento)} × CT-e ${brl(c.valorTotal)}`);

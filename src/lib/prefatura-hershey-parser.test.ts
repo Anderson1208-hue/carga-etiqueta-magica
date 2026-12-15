@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { conferirPrefatura, parsePrefaturaHersheyText } from "./prefatura-hershey-parser";
+import { readFileSync } from "node:fs";
+import { conferirPrefatura, parsePrefaturaHersheyText, parsePrefaturasHersheyText } from "./prefatura-hershey-parser";
 
 const pad = (s: string, n: number) => s.padEnd(n, " ");
 const v = (x: number) => String(Math.round(x * 100)).padStart(15, "0");
@@ -15,6 +16,8 @@ function arquivo(opts: { cbs?: boolean; total?: number } = {}) {
   const l399 = pad("399" + v(opts.total ?? 1000) + v(1), 200);
   return [l000, l390, l391, l392, l393, l394, l396, l399].join("\r\n");
 }
+
+const real = (nome: string) => new TextDecoder("windows-1252").decode(readFileSync(`src/lib/__fixtures__/${nome}`));
 
 describe("pré-fatura Hershey's", () => {
   it("lê pré-fatura, CT-e, valores, CBS/IBS e NFs nas posições do manual", () => {
@@ -48,5 +51,22 @@ describe("pré-fatura Hershey's", () => {
     expect(r.status).toBe("divergente");
     expect(r.diferencas.join()).toMatch(/Frete Hershey.*CBS: ausente no CT-e/);
     expect(conferirPrefatura(p, [])[0].status).toBe("nao_encontrado");
+  });
+  it("lê duas pré-faturas no mesmo arquivo (arquivo real de 14/12/2026)", () => {
+    const ps = parsePrefaturasHersheyText(real("prefatura-hershey-20261214.txt"));
+    expect(ps.map((p) => [p.numero, p.docs.length, p.valorTotal, p.dataPagamento])).toEqual([["4298", 2, 189.88, "2027-04-14"], ["4303", 2, 3000.01, "2027-04-14"]]);
+    expect(ps[0].totalArquivo).toBe(3189.89);
+    expect(ps.flatMap((p) => p.avisos).filter((a) => !/sem número de CT-e/.test(a))).toEqual([]);
+  });
+  it("sem número de CT-e, confere pela nota fiscal (arquivo real de 07/12/2026)", () => {
+    const [p] = parsePrefaturasHersheyText(real("prefatura-hershey-20261207.txt"));
+    expect([p.numero, p.docs.length, p.valorTotal]).toEqual(["4284", 5, 5088.05]);
+    const cte = (numero: string, valorTotal: number, vIcms: number, nfs: string[]) => ({ serie: "1", numero, chave: "", valorTotal, vIcms, cbs: null, ibsUf: null, ibsMun: null, nfs });
+    const r = conferirPrefatura(p, [
+      cte("155013", 2384.64, 476.93, ["115336", "115338"]),
+      cte("155012", 1805.48, 361.1, ["115328", "115329", "115330", "115332", "115333", "115341", "115344", "115346"]),
+    ]);
+    expect(r.map((l) => [l.cte?.numero ?? null, l.status])).toEqual([["155013", "ok"], [null, "nao_encontrado"], [null, "nao_encontrado"], ["155012", "divergente"], [null, "nao_encontrado"]]);
+    expect(r[3].diferencas.join()).toMatch(/1805,46 × CT-e 1805,48/);
   });
 });

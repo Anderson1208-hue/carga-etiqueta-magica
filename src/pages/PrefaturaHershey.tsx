@@ -9,8 +9,8 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
-import { isHershey, parseCteXml } from "@/lib/conemb-hershey";
-import { conferirPrefatura, parsePrefaturaHersheyText, type CteSistema, type LinhaConferencia, type PrefaturaHershey } from "@/lib/prefatura-hershey-parser";
+import { HERSHEY_CNPJ_RAIZ, isHershey, parseCteXml } from "@/lib/conemb-hershey";
+import { conferirPrefatura, parsePrefaturasHersheyText, type CteSistema, type LinhaConferencia, type PrefaturaHershey } from "@/lib/prefatura-hershey-parser";
 
 const brl = (v: number | null | undefined) => v == null ? "—" : v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const dataBr = (iso: string | null) => iso ? new Date(`${iso}T00:00:00`).toLocaleDateString("pt-BR") : "—";
@@ -20,19 +20,32 @@ const STATUS: Record<LinhaConferencia["status"], { t: string; c: string }> = {
 };
 
 export default function PrefaturaHershey() {
-  const [pre, setPre] = useState<PrefaturaHershey | null>(null);
-  const [linhas, setLinhas] = useState<LinhaConferencia[]>([]);
+  const [pres, setPres] = useState<{ pre: PrefaturaHershey; linhas: LinhaConferencia[] }[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const ler = async (file: File | undefined) => {
-    setPre(null); setLinhas([]); setErro(null);
+    setPres([]); setErro(null);
     if (!file) return;
     setLoading(true);
     try {
-      const p = parsePrefaturaHersheyText(await file.text());
-      const datas = p.docs.map((d) => d.emissaoCte).filter(Boolean).sort() as string[];
-      const ctes: CteSistema[] = [];
+      // O arquivo vem em windows-1252 e pode trazer mais de uma pré-fatura.
+      const lista = parsePrefaturasHersheyText(new TextDecoder("windows-1252").decode(await file.arrayBuffer()));
+      const docs = lista.flatMap((p) => p.docs);
+      const porChave = new Map<string, CteSistema>();
+      const guardar = (rows: { chave_cte: string; xml: string | null }[] | null) => {
+        for (const r of rows ?? []) {
+          if (!r.xml || porChave.has(r.chave_cte)) continue;
+          try {
+            const c = parseCteXml(r.xml);
+            if (!isHershey(c)) continue;
+            porChave.set(r.chave_cte, { serie: c.serie, numero: c.numero, chave: c.chave, valorTotal: c.valorTotal, vIcms: c.icms.vICMS,
+              cbs: c.ibscbs ? c.ibscbs.vCBS : null, ibsUf: c.ibscbs ? c.ibscbs.vIBSUF : null, ibsMun: c.ibscbs ? c.ibscbs.vIBSMun : null,
+              nfs: c.nfs.map((ch) => String(Number(ch.slice(25, 34)))) });
+          } catch { /* XML ilegível: CT-e fica como não encontrado */ }
+        }
+      };
+      const datas = docs.map((d) => d.emissaoCte).filter(Boolean).sort() as string[];
       if (datas.length) {
         const PAGE = 200;
         for (let from = 0; ; from += PAGE) {
@@ -40,27 +53,40 @@ export default function PrefaturaHershey() {
             .gte("data_emissao", datas[0]).lte("data_emissao", datas[datas.length - 1])
             .order("chave_cte").range(from, from + PAGE - 1);
           if (error) throw error;
-          for (const r of data ?? []) {
-            if (!r.xml) continue;
-            try {
-              const c = parseCteXml(r.xml);
-              if (!isHershey(c)) continue;
-              ctes.push({ serie: c.serie, numero: c.numero, chave: c.chave, valorTotal: c.valorTotal, vIcms: c.icms.vICMS,
-                cbs: c.ibscbs ? c.ibscbs.vCBS : null, ibsUf: c.ibscbs ? c.ibscbs.vIBSUF : null, ibsMun: c.ibscbs ? c.ibscbs.vIBSMun : null });
-            } catch { /* XML ilegível: CT-e fica como não encontrado */ }
-          }
+          guardar(data);
           if (!data || data.length < PAGE) break;
         }
       }
-      setPre(p);
-      setLinhas(conferirPrefatura(p, ctes));
+      // Documentos sem número de CT-e: localizar o CT-e pelas notas fiscais (NF -> vínculo -> CT-e).
+      const numeros = [...new Set(docs.filter((d) => !d.numeroCte).flatMap((d) => d.nfs.map((n) => n.numero)))];
+      const chavesNf: string[] = [];
+      for (let i = 0; i < numeros.length; i += 100) {
+        const { data, error } = await supabase.from("notas_fiscais").select("chave_acesso")
+          .in("numero_nf", numeros.slice(i, i + 100)).order("chave_acesso").limit(1000);
+        if (error) throw error;
+        for (const r of data ?? []) if (r.chave_acesso?.slice(6, 14) === HERSHEY_CNPJ_RAIZ) chavesNf.push(r.chave_acesso);
+      }
+      const chavesCte = new Set<string>();
+      for (let i = 0; i < chavesNf.length; i += 100) {
+        const { data, error } = await supabase.from("ctes").select("chave_cte")
+          .in("chave_nf_referenciada", chavesNf.slice(i, i + 100)).order("chave_cte").limit(1000);
+        if (error) throw error;
+        for (const r of data ?? []) if (r.chave_cte && !porChave.has(r.chave_cte)) chavesCte.add(r.chave_cte);
+      }
+      const faltam = [...chavesCte];
+      for (let i = 0; i < faltam.length; i += 50) {
+        const { data, error } = await supabase.from("cte_detalhes").select("chave_cte, xml").in("chave_cte", faltam.slice(i, i + 50));
+        if (error) throw error;
+        guardar(data);
+      }
+      const ctes = [...porChave.values()];
+      setPres(lista.map((p) => ({ pre: p, linhas: conferirPrefatura(p, ctes) })));
     } catch (e) {
       setErro((e as Error).message);
       toast.error("Arquivo não lido: " + (e as Error).message);
     } finally { setLoading(false); }
   };
 
-  const cont = (s: LinhaConferencia["status"]) => linhas.filter((l) => l.status === s).length;
   return (
     <MainLayout>
       <div className="space-y-6 p-6">
@@ -77,7 +103,8 @@ export default function PrefaturaHershey() {
           {loading && <p className="flex items-center gap-2 text-sm text-muted-foreground"><FileUp className="h-4 w-4" />Lendo e conferindo…</p>}
         </div>
         {erro && <div className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive">{erro}</div>}
-        {pre && <>
+        {pres.map(({ pre, linhas }) => { const cont = (s: LinhaConferencia["status"]) => linhas.filter((l) => l.status === s).length; return (
+        <div key={pre.numero} className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {[["Pré-fatura", pre.numero], ["Pagamento", dataBr(pre.dataPagamento)], ["Valor total", brl(pre.valorTotal)],
               ["Conferem", String(cont("ok"))], ["Divergentes", String(cont("divergente"))], ["Não encontrados", String(cont("nao_encontrado"))]]
@@ -92,7 +119,7 @@ export default function PrefaturaHershey() {
             </TableRow></TableHeader>
             <TableBody>{linhas.map((l, i) => { const d = l.doc!; const v = d.valores!; return (
               <TableRow key={i}>
-                <TableCell>{d.numeroCte ? `${d.numeroCte}/${d.serieCte || "—"}` : "—"}</TableCell>
+                <TableCell>{d.numeroCte ? `${d.numeroCte}/${d.serieCte || "—"}` : l.cte ? `${l.cte.numero}/${l.cte.serie || "—"}` : "—"}</TableCell>
                 <TableCell>{dataBr(d.emissaoCte)}</TableCell>
                 <TableCell className="max-w-[180px] text-xs">{d.nfs.map((n) => n.numero).join(", ") || "—"}</TableCell>
                 <TableCell className="text-right">{brl(d.freteEmbarcador)}</TableCell>
@@ -105,7 +132,7 @@ export default function PrefaturaHershey() {
                   {l.diferencas.map((t) => <div key={t} className="mt-1 text-xs text-muted-foreground">{t}</div>)}</TableCell>
               </TableRow>); })}</TableBody>
           </Table>
-        </>}
+        </div>); })}
       </div>
     </MainLayout>
   );
