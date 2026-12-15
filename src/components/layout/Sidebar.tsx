@@ -98,7 +98,9 @@ const integracaoItemsBase = [
   { name: "Integração IBAC", href: "/integracoes/ibac", icon: Plug },
   { name: "Integração OK Entrega", href: "/integracoes/okentrega", icon: Plug },
   { name: "Envio de Canhoto", href: "/integracoes/envio-canhoto", icon: Mail },
-  { name: "CONEMB Hershey's", href: "/integracoes/conemb-hershey", icon: Plug },
+  { name: "CONEMB / DOCCOB Hershey's", href: "/integracoes/conemb-hershey", icon: Plug },
+  { name: "NOTFIS Hershey's", href: "/integracoes/notfis-hershey", icon: Plug },
+  { name: "Pré-fatura Hershey's", href: "/integracoes/prefatura-hershey", icon: Plug },
 ];
 
 const torreControleItems = [
