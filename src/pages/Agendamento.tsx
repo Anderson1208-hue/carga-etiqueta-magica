@@ -145,6 +145,7 @@ function statusEntregaBadge(status: string) {
     "NF EM ROTA": { label: "NF em Rota", color: "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300" },
     "ENTREGUE": { label: "Entregue", color: "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300" },
     "RECUSADO": { label: "Recusado", color: "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300" },
+    "NF REFATURADA": { label: "NF Refaturada", color: "bg-violet-100 text-violet-800 dark:bg-violet-900 dark:text-violet-200" },
   };
   const s = map[status] || { label: status, color: "" };
   return <Badge className={s.color}>{s.label}</Badge>;

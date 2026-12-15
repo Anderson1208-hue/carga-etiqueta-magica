@@ -34,4 +34,5 @@
 - Pending Pandurata PDFs export the currently filtered list client-side, avoiding portal calls.
 - Product register is auto-filled from imported NF items (insert-missing only, errors swallowed) and never overwrites existing products, so manual weight/cubage/chocolate data stay intact; NF insert likewise creates missing shipper/recipient and a first recipient address.
 - OK Entrega validation uses the official API (okentrega-api-retorno via integracao-guardiao): delta-only, 2h minimum, so store each response in okentrega_api_retornos before batch-applying; portal login is legacy (2FA Jan/2027).
-- Hershey pré-fatura files may hold several 392 blocks and omit CT-e numbers; parse all blocks and match CT-es by NF numbers (NF -> ctes link -> cte_detalhes), read-only, because real files arrive that way.
+- Hershey pré-fatura files may hold several 392 blocks and omit CT-e numbers; parse all blocks and match CT-es by NF numbers, read-only.
+- Refaturamento: originals get status `NF REFATURADA` (kept; excluded from availability queries).

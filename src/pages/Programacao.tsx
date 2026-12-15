@@ -151,6 +151,7 @@ export default function Programacao() {
             .neq("status_entrega", "ENTREGUE")
             .neq("status_entrega", "RECUSADO")
             .neq("status_entrega", "NF CANCELADA")
+            .neq("status_entrega", "NF REFATURADA")
             .order("numero_nf", { ascending: true })
             .range(from, from + pageSize - 1);
 

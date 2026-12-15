@@ -596,6 +596,13 @@
       "when": 1797281775208,
       "tag": "0084_okentrega_api_retornos",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797371638698,
+      "tag": "0085_status_nf_refaturada",
+      "breakpoints": true
     }
   ]
 }

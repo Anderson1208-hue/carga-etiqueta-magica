@@ -52,6 +52,8 @@ const TIPO_META: Record<
   entrega: { label: "Entregue", icon: CheckCircle2, color: "bg-green-600" },
   recusa: { label: "Recusada", icon: XCircle, color: "bg-red-600" },
   reentrega: { label: "Reentrega solicitada", icon: RotateCcw, color: "bg-orange-500" },
+  refaturada: { label: "Refaturada — substituída por outra nota", icon: FileText, color: "bg-violet-600" },
+  refaturamento: { label: "Refaturamento de nota(s) anterior(es)", icon: FileText, color: "bg-violet-600" },
 };
 
 function fmt(ts: string) {
@@ -91,6 +93,10 @@ function renderDetalhe(ev: NfEvento) {
         ? base
         : `${base} · ⚠ CT-e sem data de emissão — exibindo data de importação no sistema`;
     }
+    case "refaturada":
+      return `Nova NF ${p.nova_nf || "—"}${p.motivo ? ` · ${p.motivo}` : ""}`;
+    case "refaturamento":
+      return `Substitui NF ${(p.notas_originais || []).join(", ")}${p.motivo ? ` · ${p.motivo}` : ""}`;
     case "chegada_cd":
       return p.origem === "manual" ? "Registro manual" : "Detectada na conferência";
     default:
