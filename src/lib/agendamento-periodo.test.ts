@@ -26,8 +26,8 @@ describe("período da agenda", () => {
 });
 
 describe("embarcador da agenda", () => {
-  it("filtra pelo CNPJ do emitente da NF", () => {
-    expect(filtroEmbarcadorAgendamento("31598974000142")).toEqual({ campo: "notas_fiscais.cnpj_emitente", valor: "31598974000142" });
+  it("filtra pelo CNPJ do emitente da NF, com e sem máscara", () => {
+    expect(filtroEmbarcadorAgendamento("70940994008277")).toEqual({ campo: "notas_fiscais.cnpj_emitente", valores: ["70.940.994/0082-77", "70940994008277"] });
   });
   it("todos não restringe os registros", () => {
     expect(filtroEmbarcadorAgendamento("todos")).toBeNull();

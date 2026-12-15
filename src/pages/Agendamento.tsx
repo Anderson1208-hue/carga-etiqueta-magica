@@ -243,7 +243,7 @@ export default function Agendamento() {
         .from("agendamentos")
         .select("id, nf_id, status, data_agendamento, observacao, ocorrencia, created_at, notas_fiscais(cnpj_emitente)");
       const filtroEmbarcador = filtroEmbarcadorAgendamento(embarcadorFiltro);
-      if (filtroEmbarcador) query.eq("notas_fiscais.cnpj_emitente", filtroEmbarcador.valor).not("notas_fiscais", "is", null);
+      if (filtroEmbarcador) query.in("notas_fiscais.cnpj_emitente", filtroEmbarcador.valores).not("notas_fiscais", "is", null);
       const { data, error } = await aplicarPeriodoAgendamento(query, dataInicial, dataFinal)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
