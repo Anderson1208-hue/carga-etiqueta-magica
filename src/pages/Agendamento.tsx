@@ -926,11 +926,11 @@ export default function Agendamento() {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="agenda-inicio">Data inicial da agenda</Label>
-                <Input id="agenda-inicio" type="date" value={dataInicial} max={dataFinal || undefined} onChange={e => alterarPeriodo("agendaInicio", e.target.value)} />
+                <Input id="agenda-inicio" type="date" value={dataInicial} onChange={e => alterarPeriodo("agendaInicio", e.target.value)} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="agenda-fim">Data final da agenda</Label>
-                <Input id="agenda-fim" type="date" value={dataFinal} min={dataInicial || undefined} onChange={e => alterarPeriodo("agendaFim", e.target.value)} />
+                <Input id="agenda-fim" type="date" value={dataFinal} onChange={e => alterarPeriodo("agendaFim", e.target.value)} />
               </div>
               {(dataInicial || dataFinal) && <Button variant="outline" onClick={() => setSearchParams(prev => {
                 const next = new URLSearchParams(prev);
