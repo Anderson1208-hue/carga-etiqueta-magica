@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { aplicarPeriodoAgendamento } from "@/lib/agendamento-periodo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -163,6 +165,19 @@ export default function Agendamento() {
   const [agendamentos, setAgendamentos] = useState<AgendamentoRecord[]>([]);
   const [loadingAgendamentos, setLoadingAgendamentos] = useState(true);
   const [filterStatus, setFilterStatus] = useState<string>("todos");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const dataInicial = searchParams.get("agendaInicio") || "";
+  const dataFinal = searchParams.get("agendaFim") || "";
+  const periodoInvalido = !!(dataInicial && dataFinal && dataInicial > dataFinal);
+  const ultimaConsulta = useRef(0);
+  function alterarPeriodo(campo: "agendaInicio" | "agendaFim", valor: string) {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (valor) next.set(campo, valor);
+      else next.delete(campo);
+      return next;
+    }, { replace: true });
+  }
 
   // Dialog state (single NF)
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -186,8 +201,14 @@ export default function Agendamento() {
   const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
+    if (periodoInvalido) {
+      ultimaConsulta.current += 1;
+      setAgendamentos([]);
+      setLoadingAgendamentos(false);
+      return;
+    }
     loadAgendamentos();
-  }, []);
+  }, [dataInicial, dataFinal]);
 
   // Clear selection when results change (only on new search)
   useEffect(() => {
@@ -195,12 +216,15 @@ export default function Agendamento() {
   }, [nfResults.length]);
 
   async function loadAgendamentos() {
+    const consultaAtual = ++ultimaConsulta.current;
     setLoadingAgendamentos(true);
     try {
-      const { data, error } = await supabase
+      const query = supabase
         .from("agendamentos")
-        .select("id, nf_id, status, data_agendamento, observacao, ocorrencia, created_at")
+        .select("id, nf_id, status, data_agendamento, observacao, ocorrencia, created_at");
+      const { data, error } = await aplicarPeriodoAgendamento(query, dataInicial, dataFinal)
         .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
         .limit(200);
 
       if (error) throw error;
@@ -247,15 +271,15 @@ export default function Agendamento() {
           };
         });
 
-        setAgendamentos(enriched);
+        if (consultaAtual === ultimaConsulta.current) setAgendamentos(enriched);
       } else {
-        setAgendamentos([]);
+        if (consultaAtual === ultimaConsulta.current) setAgendamentos([]);
       }
     } catch (err) {
       console.error(err);
       toast({ title: "Erro", description: "Erro ao carregar agendamentos", variant: "destructive" });
     } finally {
-      setLoadingAgendamentos(false);
+      if (consultaAtual === ultimaConsulta.current) setLoadingAgendamentos(false);
     }
   }
 
@@ -824,12 +848,12 @@ export default function Agendamento() {
 
         {/* Agendamentos List */}
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row flex-wrap gap-3 items-center justify-between">
             <CardTitle className="text-lg flex items-center gap-2">
               <FileText className="w-5 h-5" />
               Agendamentos Registrados
             </CardTitle>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -862,6 +886,24 @@ export default function Agendamento() {
             </div>
           </CardHeader>
           <CardContent>
+            <div className="flex flex-wrap items-end gap-3 mb-4">
+              <div className="space-y-1">
+                <Label htmlFor="agenda-inicio">Data inicial da agenda</Label>
+                <Input id="agenda-inicio" type="date" value={dataInicial} max={dataFinal || undefined} onChange={e => alterarPeriodo("agendaInicio", e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="agenda-fim">Data final da agenda</Label>
+                <Input id="agenda-fim" type="date" value={dataFinal} min={dataInicial || undefined} onChange={e => alterarPeriodo("agendaFim", e.target.value)} />
+              </div>
+              {(dataInicial || dataFinal) && <Button variant="outline" onClick={() => setSearchParams(prev => {
+                const next = new URLSearchParams(prev);
+                next.delete("agendaInicio");
+                next.delete("agendaFim");
+                return next;
+              }, { replace: true })}>Limpar período</Button>}
+            </div>
+            <p className="text-xs text-muted-foreground mb-3">Até 200 registros mais recentes do período. Sem período, inclui agendas sem data.</p>
+            {periodoInvalido && <p role="alert" className="text-sm text-destructive mb-3">A data final deve ser igual ou posterior à data inicial.</p>}
             {loadingAgendamentos ? (
               <div className="flex justify-center py-8">
                 <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
