@@ -58,6 +58,7 @@ import Produtos from "./pages/Produtos";
 import ProdutosChegada from "./pages/ProdutosChegada";
 import IntegracaoIbac from "./pages/IntegracaoIbac";
 import IntegracaoOkEntrega from "./pages/IntegracaoOkEntrega";
+import IntegracaoDocile from "./pages/IntegracaoDocile";
 import EnvioCanhoto from "./pages/EnvioCanhoto";
 import ConembHershey from "./pages/ConembHershey";
 import NotfisHershey from "./pages/NotfisHershey";
@@ -416,6 +417,7 @@ function AppRoutes() {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/integracoes/ibac" element={<ProtectedRoute><IntegracaoIbac /></ProtectedRoute>} />
       <Route path="/integracoes/okentrega" element={<ProtectedRoute><IntegracaoOkEntrega /></ProtectedRoute>} />
+      <Route path="/integracoes/docile" element={<ProtectedRoute><IntegracaoDocile /></ProtectedRoute>} />
       <Route path="/integracoes/conemb-hershey" element={<ProtectedRoute><ConembHershey /></ProtectedRoute>} />
       <Route path="/integracoes/notfis-hershey" element={<ProtectedRoute><NotfisHershey /></ProtectedRoute>} />
       <Route path="/integracoes/prefatura-hershey" element={<ProtectedRoute><PrefaturaHershey /></ProtectedRoute>} />

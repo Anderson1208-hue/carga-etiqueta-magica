@@ -1890,6 +1890,87 @@ export type Database = {
         }
         Relationships: []
       }
+      docile_api_envios: {
+        Row: {
+          ambiente: string
+          chave_nfe: string
+          cnpj_embarcador: string
+          created_at: string
+          data_evento: string | null
+          enviado_em: string | null
+          foto_path: string | null
+          http_status: number | null
+          id: string
+          latitude: number | null
+          longitude: number | null
+          nf_id: string
+          numero_nf: string | null
+          origem_id: string | null
+          recebedor_nome: string | null
+          referencia: string
+          resposta: string | null
+          status: string
+          tentativas: number
+          tipo: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ambiente?: string
+          chave_nfe: string
+          cnpj_embarcador: string
+          created_at?: string
+          data_evento?: string | null
+          enviado_em?: string | null
+          foto_path?: string | null
+          http_status?: number | null
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          nf_id: string
+          numero_nf?: string | null
+          origem_id?: string | null
+          recebedor_nome?: string | null
+          referencia: string
+          resposta?: string | null
+          status?: string
+          tentativas?: number
+          tipo: string
+          updated_at?: string
+        }
+        Update: {
+          ambiente?: string
+          chave_nfe?: string
+          cnpj_embarcador?: string
+          created_at?: string
+          data_evento?: string | null
+          enviado_em?: string | null
+          foto_path?: string | null
+          http_status?: number | null
+          id?: string
+          latitude?: number | null
+          longitude?: number | null
+          nf_id?: string
+          numero_nf?: string | null
+          origem_id?: string | null
+          recebedor_nome?: string | null
+          referencia?: string
+          resposta?: string | null
+          status?: string
+          tentativas?: number
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "docile_api_envios_nf_id_fkey"
+            columns: ["nf_id"]
+            isOneToOne: false
+            referencedRelation: "notas_fiscais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       email_send_log: {
         Row: {
           created_at: string
@@ -6024,6 +6105,7 @@ export type Database = {
           pontos: number
         }[]
       }
+      docile_api_enfileirar: { Args: { p_desde: string }; Returns: number }
       e_dia_util_rj: { Args: { p_data: string }; Returns: boolean }
       editar_divergencia: {
         Args: {

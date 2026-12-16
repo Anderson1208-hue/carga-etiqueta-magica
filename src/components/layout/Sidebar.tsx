@@ -97,6 +97,7 @@ const trackingItems = [
 const integracaoItemsBase = [
   { name: "Integração IBAC", href: "/integracoes/ibac", icon: Plug },
   { name: "Integração OK Entrega", href: "/integracoes/okentrega", icon: Plug },
+  { name: "Integração Docile", href: "/integracoes/docile", icon: Plug },
   { name: "Envio de Canhoto", href: "/integracoes/envio-canhoto", icon: Mail },
   { name: "CONEMB / DOCCOB Hershey's", href: "/integracoes/conemb-hershey", icon: Plug },
   { name: "NOTFIS Hershey's", href: "/integracoes/notfis-hershey", icon: Plug },
@@ -303,7 +304,9 @@ export function Sidebar() {
       ? podeVerIbac
       : i.href === "/integracoes/okentrega"
         ? podeVerOkEntrega
-        : podeEnviarCanhoto,
+        : i.href === "/integracoes/docile"
+          ? isAdmin
+          : podeEnviarCanhoto,
   );
 
   const depositoActive = depositoItems.some((i) => location.pathname === i.href);
