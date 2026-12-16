@@ -58,6 +58,7 @@ import { cn } from "@/lib/utils";
 import { TipoCargaBadge, chocolateRowClass } from "@/components/TipoCargaBadge";
 import { generateAgendamentosResumoPDF, type AgendamentoResumoItem } from "@/lib/agendamentos-resumo-pdf";
 import { generateAgendamentosResumoExcel } from "@/lib/agendamentos-resumo-excel";
+import { SimularCarrosDialog } from "@/components/SimularCarrosDialog";
 import { calculateBoxes } from "@/lib/xml-parser";
 import {
   agendamentoExigeData,
@@ -876,6 +877,7 @@ export default function Agendamento() {
               Agendamentos Registrados
             </CardTitle>
             <div className="flex flex-wrap items-center gap-2">
+              <SimularCarrosDialog agendamentos={filteredAgendamentos} disabled={loadingAgendamentos || periodoInvalido} />
               <Button
                 variant="outline"
                 size="sm"
