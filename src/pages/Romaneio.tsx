@@ -213,18 +213,22 @@ export default function Romaneio() {
       const consolidatedMap = new Map<string, RomaneioItem>();
 
       nfsData.forEach((nf) => {
-        (nf.itens_nf || []).forEach((item: any) => {
+        itensNotaDeCarga(
+          nf.itens_nf || [],
+          (item: any) => item.x_prod,
+          (item: any) => calculateBoxes(Number(item.q_com)),
+          nf.qtd_volumes
+        ).forEach(({ item, qtdCaixas }) => {
           const key = item.c_prod;
-          const boxes = calculateBoxes(item.q_com);
 
           if (consolidatedMap.has(key)) {
             const existing = consolidatedMap.get(key)!;
-            existing.quantidadeTotal += boxes;
+            existing.quantidadeTotal += qtdCaixas;
           } else {
             consolidatedMap.set(key, {
               cProd: item.c_prod,
               xProd: item.x_prod,
-              quantidadeTotal: boxes,
+              quantidadeTotal: qtdCaixas,
             });
           }
         });
@@ -489,16 +493,20 @@ export default function Romaneio() {
       // Consolidate items from matched NFs
       const consolidatedMap = new Map<string, RomaneioItem>();
       matchedNFs.forEach((nf) => {
-        nf.itens.forEach((item) => {
+        itensNotaDeCarga(
+          nf.itens,
+          (item) => item.xProd,
+          (item) => calculateBoxes(item.qCom),
+          nf.qtdVolumes
+        ).forEach(({ item, qtdCaixas }) => {
           const key = item.cProd;
-          const boxes = calculateBoxes(item.qCom);
           if (consolidatedMap.has(key)) {
-            consolidatedMap.get(key)!.quantidadeTotal += boxes;
+            consolidatedMap.get(key)!.quantidadeTotal += qtdCaixas;
           } else {
             consolidatedMap.set(key, {
               cProd: item.cProd,
               xProd: item.xProd,
-              quantidadeTotal: boxes,
+              quantidadeTotal: qtdCaixas,
             });
           }
         });

@@ -50,4 +50,17 @@ describe("caixa natalina corporativa", () => {
   it("nota comum continua contando todos os itens", () => {
     expect(caixasNf({ itens_nf: itens.slice(0, 2), qtd_volumes: null })).toBe(30);
   });
+  it("totalizado da NF 4645749 mantém somente as 40 cestas", () => {
+    const itensReais = [
+      { x_prod: "BISCOITO COBERTO AO LEITE 100GX15UN", q_com: 120 },
+      { x_prod: "PANETTONE GOTAS 450GX18UN", q_com: 120 },
+      { x_prod: "PANETTONE FRUTAS 450GX18UN", q_com: 120 },
+      { x_prod: "CX BOMB CHOC ESTREL NATAL CARAM 106X24UN", q_com: 120 },
+      { x_prod: "MINI CUBO TRUF CHOC ENFEI NATAL 27GX24UN", q_com: 120 },
+      { x_prod: "CAIXA NATALINA CORPORATIVA P 1,13KG", q_com: 40 },
+    ];
+    const r = itensNotaDeCarga(itensReais, (i) => i.x_prod, (i) => i.q_com, null);
+    expect(r).toHaveLength(1);
+    expect(r[0].qtdCaixas).toBe(40);
+  });
 });
