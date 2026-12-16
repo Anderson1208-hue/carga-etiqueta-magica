@@ -35,7 +35,7 @@ export function SimularCarrosDialog({ agendamentos, disabled }: Props) {
       const todas: NotaSimulacao[] = [];
       for (let i = 0; i < nfIds.length; i += LOTE) {
         const { data, error } = await supabase.from("notas_fiscais")
-          .select("id, numero_nf, dest_razao_social, cnpj_destinatario, dest_bairro, dest_cidade, dest_cep, dest_logradouro, dest_numero, peso_bruto, volume_m3, qtd_volumes, itens_nf(q_com, x_prod)")
+          .select("id, numero_nf, razao_social_emitente, cnpj_emitente, dest_razao_social, cnpj_destinatario, dest_bairro, dest_cidade, dest_cep, dest_logradouro, dest_numero, peso_bruto, volume_m3, qtd_volumes, itens_nf(q_com, x_prod)")
           .in("id", nfIds.slice(i, i + LOTE));
         if (error) throw error;
         todas.push(...((data || []) as NotaSimulacao[]));
@@ -134,7 +134,10 @@ export function SimularCarrosDialog({ agendamentos, disabled }: Props) {
                     {cliente.notas.map(nf => <label key={nf.id} className="flex cursor-pointer items-center gap-3 px-3 py-2 text-sm">
                       <Checkbox checked={selecionadas.has(nf.id)} onCheckedChange={v => alternar([nf.id], v === true)} aria-label={`NF ${nf.numero}`} />
                       <span className="w-24 font-medium">NF {nf.numero}</span>
-                      <span className="flex-1 text-xs text-muted-foreground">{numero.format(nf.caixas)} cx · {nf.semVolume ? <span className="text-amber-700 dark:text-amber-400">sem m³</span> : `${numero.format(nf.volume)} m³`} · {numero.format(nf.peso)} kg</span>
+                      <span className="min-w-0 flex-1 text-xs text-muted-foreground">
+                        <span className="block" data-testid={`sim-embarcador-${nf.id}`}>Embarcador: {nf.embarcador}</span>
+                        <span className="block">{numero.format(nf.caixas)} cx · {nf.semVolume ? <span className="text-amber-700 dark:text-amber-400">sem m³</span> : `${numero.format(nf.volume)} m³`} · {numero.format(nf.peso)} kg</span>
+                      </span>
                     </label>)}
                   </div>
                 </div>;
@@ -166,7 +169,8 @@ export function SimularCarrosDialog({ agendamentos, disabled }: Props) {
                 <div className="space-y-2 border-t pt-2">
                   {carro.clientes.map(cliente => <div key={cliente.chave} className="text-sm">
                     <p className="font-medium">{cliente.destinatario}</p>
-                    <p className="text-xs text-muted-foreground">{cliente.bairro} · {cliente.cidade} · NF {cliente.notas.map(n => n.numero).join(", ")}</p>
+                    <p className="text-xs text-muted-foreground">{cliente.bairro} · {cliente.cidade}</p>
+                    {cliente.notas.map(nf => <p key={nf.id} className="text-xs text-muted-foreground" data-testid={`sim-carro-embarcador-${nf.id}`}>NF {nf.numero} · Embarcador: {nf.embarcador}</p>)}
                   </div>)}
                 </div>
               </div>)}

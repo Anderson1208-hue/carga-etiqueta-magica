@@ -4,6 +4,8 @@ import { getMacroRegiao } from "@/lib/macro-regioes";
 export interface NotaSimulacao {
   id: string;
   numero_nf: string;
+  razao_social_emitente?: string | null;
+  cnpj_emitente?: string | null;
   dest_razao_social: string | null;
   cnpj_destinatario: string | null;
   dest_bairro: string | null;
@@ -20,6 +22,7 @@ export interface NotaSimulacao {
 export interface NotaResumo {
   id: string;
   numero: string;
+  embarcador: string;
   caixas: number;
   peso: number;
   volume: number;
@@ -68,6 +71,7 @@ export function agruparNotasPorCliente(notas: NotaSimulacao[]): ClienteSimulacao
     cliente.notas.push({
       id: nf.id,
       numero: nf.numero_nf,
+      embarcador: nf.razao_social_emitente?.trim() || nf.cnpj_emitente || "Não informado",
       caixas: caixasNf(nf),
       peso: Number(nf.peso_bruto) || 0,
       volume,
