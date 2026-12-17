@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, Loader2, MapPin, Truck, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, FileDown, Loader2, MapPin, Truck, Undo2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { agruparNotasPorCliente, filtrarClientes, somarNotas, type ClienteSimulacao, type NotaSimulacao, type TotaisSimulacao } from "@/lib/simulacao-carros";
 import { agruparClientesPorMr, CD_PADRAO, distanciaRotaKm, moverItem, ordenarPorProximidade, type Ponto } from "@/lib/simulacao-rota";
+import { gerarResumoSimulacaoPDF } from "@/lib/simulacao-rota-pdf";
 import { useComercialParalelo } from "@/hooks/useComercialParalelo";
 import { getMacroRegiaoLabel } from "@/lib/macro-regioes";
 import { MapaRoteirizacao } from "@/components/roteirizacao/MapaRoteirizacao";
@@ -167,6 +168,8 @@ export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
     setCarros(atual => atual.filter(c => c.id !== id));
     if (carroNoMapa === id) setCarroNoMapa(null);
   };
+  const baixarResumo = () => gerarResumoSimulacaoPDF(titulo, carrosMontados.map(c => ({ ...c, acima: acima(c.total) })), notasDisponiveis.length)
+    .save(`Simulacao_Roteirizacao_${titulo.replace(/[^\w-]+/g, "_")}.pdf`);
   const recomecar = () => { setCarros([]); setSelecionadas(new Set()); setCarroNoMapa(null); };
 
   const linhaTotais = (t: TotaisSimulacao) => <>
@@ -258,7 +261,10 @@ export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-semibold">Veículos formados</h3>
-                <Button variant="ghost" size="sm" onClick={recomecar} disabled={carros.length === 0}>Recomeçar</Button>
+                <div className="flex gap-2">
+                  {agruparPorMr && <Button variant="outline" size="sm" onClick={baixarResumo} disabled={carros.length === 0}><FileDown className="w-4 h-4 mr-1" /> Resumo geral em PDF</Button>}
+                  <Button variant="ghost" size="sm" onClick={recomecar} disabled={carros.length === 0}>Recomeçar</Button>
+                </div>
               </div>
               {noMapa && <div className="space-y-1" data-testid="simrota-mapa">
                 <p className="text-sm font-medium">Trajeto do Carro {noMapa.id}</p>
