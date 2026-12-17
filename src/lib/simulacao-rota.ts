@@ -59,6 +59,40 @@ export function distanciaRotaKm(origem: Ponto, paradas: (Ponto | null | undefine
   return total;
 }
 
+/** Linha reta da última parada localizada de volta à origem; sem parada localizada, zero. */
+export function retornoKm(origem: Ponto, paradas: (Ponto | null | undefined)[]): number {
+  const validas = paradas.filter(Boolean) as Ponto[];
+  return validas.length ? haversineKm(validas[validas.length - 1], origem) : 0;
+}
+
+export interface PercursoRuas {
+  /** Da origem até a última parada, pelas ruas. */
+  idaKm: number;
+  /** Da última parada de volta à origem, pelas ruas. */
+  voltaKm: number;
+  /** Traçado [lat, lng] do percurso completo, para o mapa. */
+  linha: [number, number][];
+}
+
+/** Endereço da consulta de percurso: origem, paradas na ordem dada e retorno à origem. Só leitura. */
+export function urlPercursoOsrm(origem: Ponto, paradas: Ponto[]): string {
+  const pontos = [origem, ...paradas, origem].map(p => `${p.lng},${p.lat}`).join(";");
+  return `https://router.project-osrm.org/route/v1/driving/${pontos}?overview=full&geometries=geojson`;
+}
+
+/** Lê a resposta do serviço de percurso; o último trecho é a volta. Resposta inválida devolve null (a tela cai na linha reta). */
+export function lerPercursoOsrm(json: any): PercursoRuas | null {
+  const rota = json?.code === "Ok" ? json.routes?.[0] : null;
+  const trechos: number[] = Array.isArray(rota?.legs) ? rota.legs.map((l: any) => Number(l?.distance)) : [];
+  if (trechos.length < 2 || trechos.some(m => !Number.isFinite(m) || m < 0)) return null;
+  const voltaKm = trechos[trechos.length - 1] / 1000;
+  const idaKm = trechos.slice(0, -1).reduce((t, m) => t + m, 0) / 1000;
+  const linha = (Array.isArray(rota.geometry?.coordinates) ? rota.geometry.coordinates : [])
+    .filter((c: any) => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]))
+    .map((c: number[]) => [c[1], c[0]] as [number, number]);
+  return { idaKm, voltaKm, linha };
+}
+
 /** Move um item uma posição para cima (-1) ou para baixo (+1); fora dos limites devolve a lista como está. */
 export function moverItem<T>(lista: T[], indice: number, delta: -1 | 1): T[] {
   const destino = indice + delta;

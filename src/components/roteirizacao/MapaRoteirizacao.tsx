@@ -19,6 +19,8 @@ interface MapaRoteirizacaoProps {
   cdLng: number;
   cdNome: string;
   entregas: Entrega[];
+  /** Opcional: traçado pronto [lat, lng] (percurso pelas ruas). Sem ele, o mapa segue com a linha reta tracejada. */
+  linha?: [number, number][];
 }
 
 export function MapaRoteirizacao({
@@ -26,6 +28,7 @@ export function MapaRoteirizacao({
   cdLng,
   cdNome,
   entregas,
+  linha,
 }: MapaRoteirizacaoProps) {
   const mapRef = useRef<L.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -113,7 +116,9 @@ export function MapaRoteirizacao({
     });
 
     // Draw route line if we have optimized order
-    if (routePoints.length > 1 && validEntregas.some((e) => e.ordem)) {
+    if (linha && linha.length > 1) {
+      L.polyline(linha, { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(map);
+    } else if (routePoints.length > 1 && validEntregas.some((e) => e.ordem)) {
       L.polyline(routePoints, {
         color: "#2563eb",
         weight: 3,
@@ -130,7 +135,7 @@ export function MapaRoteirizacao({
     return () => {
       // Don't destroy map on cleanup, just clear markers
     };
-  }, [cdLat, cdLng, cdNome, entregas]);
+  }, [cdLat, cdLng, cdNome, entregas, linha]);
 
   // Cleanup on unmount
   useEffect(() => {

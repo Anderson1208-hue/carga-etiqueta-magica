@@ -7,7 +7,12 @@ export interface CarroResumoPdf {
   id: number;
   paradas: ClienteSimulacao[];
   total: TotaisSimulacao;
+  /** Só a ida, do CD até a última parada. */
   distancia: number;
+  /** Ida mais a volta ao CD. */
+  distanciaIdaVolta: number;
+  /** false = percurso pelas ruas indisponível; distâncias em linha reta. */
+  pelasRuas: boolean;
   acima: boolean;
 }
 
@@ -21,19 +26,22 @@ export function gerarResumoSimulacaoPDF(titulo: string, carros: CarroResumoPdf[]
   doc.setFontSize(14).setFont("helvetica", "bold");
   doc.text(`Simulação de roteirização — carga ${titulo}`, M, 14);
   doc.setFontSize(9).setFont("helvetica", "normal");
-  doc.text(`Gerado em ${new Date().toLocaleString("pt-BR")} · Apenas simulação: nada foi salvo no sistema. Distâncias em linha reta.`, M, 19);
+  doc.text(`Gerado em ${new Date().toLocaleString("pt-BR")} · Apenas simulação: nada foi salvo no sistema.`, M, 19);
+
+  doc.text(carros.every(c => c.pelasRuas) ? "Distâncias pelas ruas, saindo do CD; clientes sem localização não entram na conta."
+    : "Distâncias pelas ruas, saindo do CD; as marcadas com * estão em linha reta (percurso indisponível). Clientes sem localização não entram na conta.", M, 23);
 
   const soma = (campo: keyof TotaisSimulacao) => carros.reduce((t, c) => t + c.total[campo], 0);
   autoTable(doc, {
-    startY: 23,
+    startY: 27,
     margin: { left: M, right: M },
-    head: [["Carro", "Paradas", "NFs", "Caixas", "m³", "Peso (kg)", "Distância (km)"]],
+    head: [["Carro", "Paradas", "NFs", "Caixas", "m³", "Peso (kg)", "Ida (km)", "Ida + volta ao CD (km)"]],
     body: carros.map(c => [
       `Carro ${c.id}${c.acima ? " (acima da capacidade)" : ""}`, c.paradas.length, c.total.notas,
-      n3.format(c.total.caixas), n3.format(c.total.volume), n3.format(c.total.peso), `~ ${n1.format(c.distancia)}`,
+      n3.format(c.total.caixas), n3.format(c.total.volume), n3.format(c.total.peso), `~ ${n1.format(c.distancia)}${c.pelasRuas ? "" : " *"}`, `~ ${n1.format(c.distanciaIdaVolta)}${c.pelasRuas ? "" : " *"}`,
     ]),
     foot: [["Total", carros.reduce((t, c) => t + c.paradas.length, 0), soma("notas"), n3.format(soma("caixas")),
-      n3.format(soma("volume")), n3.format(soma("peso")), `~ ${n1.format(carros.reduce((t, c) => t + c.distancia, 0))}`]],
+      n3.format(soma("volume")), n3.format(soma("peso")), `~ ${n1.format(carros.reduce((t, c) => t + c.distancia, 0))}`, `~ ${n1.format(carros.reduce((t, c) => t + c.distanciaIdaVolta, 0))}`]],
     styles: { fontSize: 8, cellPadding: 1.5 },
     headStyles: { fillColor: [37, 99, 235] },
     footStyles: { fillColor: [226, 232, 240], textColor: 20 },
@@ -48,7 +56,7 @@ export function gerarResumoSimulacaoPDF(titulo: string, carros: CarroResumoPdf[]
   for (const carro of carros) {
     if (y > 250) { doc.addPage(); y = 14; }
     doc.setFontSize(10).setFont("helvetica", "bold");
-    doc.text(`Carro ${carro.id} — ${carro.paradas.length} parada(s) · ${carro.total.notas} NF · ${n3.format(carro.total.caixas)} cx · ${n3.format(carro.total.volume)} m³ · ${n3.format(carro.total.peso)} kg · ~ ${n1.format(carro.distancia)} km`, M, y);
+    doc.text(`Carro ${carro.id} — ${carro.paradas.length} parada(s) · ${carro.total.notas} NF · ${n3.format(carro.total.caixas)} cx · ${n3.format(carro.total.volume)} m³ · ${n3.format(carro.total.peso)} kg · ida ~ ${n1.format(carro.distancia)} km · ida + volta ~ ${n1.format(carro.distanciaIdaVolta)} km${carro.pelasRuas ? "" : " *"}`, M, y);
     doc.setFont("helvetica", "normal");
     autoTable(doc, {
       startY: y + 2,

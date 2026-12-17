@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparClientesPorMr, CD_PADRAO, distanciaRotaKm, haversineKm, moverItem, ordenarPorProximidade } from "./simulacao-rota";
+import { agruparClientesPorMr, CD_PADRAO, distanciaRotaKm, haversineKm, lerPercursoOsrm, moverItem, ordenarPorProximidade, retornoKm, urlPercursoOsrm } from "./simulacao-rota";
 import { filtrarClientes, type ClienteSimulacao } from "./simulacao-carros";
 
 const perto = { id: "perto", p: { lat: -22.88, lng: -43.34 } };
@@ -45,5 +45,18 @@ describe("simulação de rota", () => {
     expect(moverItem(lista, 0, -1)).toBe(lista);
     expect(moverItem(lista, 2, 1)).toBe(lista);
     expect(lista).toEqual(["a", "b", "c"]);
+  });
+  it("separa ida e volta ao CD no percurso pelas ruas e cai na linha reta quando a resposta é inválida", () => {
+    const p = lerPercursoOsrm({ code: "Ok", routes: [{ legs: [{ distance: 12000 }, { distance: 8000 }, { distance: 15000 }], geometry: { coordinates: [[-43.3, -22.8], [-43.4, -22.9]] } }] });
+    expect(p).toEqual({ idaKm: 20, voltaKm: 15, linha: [[-22.8, -43.3], [-22.9, -43.4]] });
+    expect(lerPercursoOsrm({ code: "NoRoute" })).toBeNull();
+    expect(lerPercursoOsrm({ code: "Ok", routes: [{ legs: [{ distance: 5 }] }] })).toBeNull();
+    expect(lerPercursoOsrm(null)).toBeNull();
+  });
+  it("consulta o percurso saindo do CD e voltando a ele, e mede a volta em linha reta a partir da última parada localizada", () => {
+    const url = urlPercursoOsrm(CD_PADRAO, [perto.p, medio.p]);
+    expect(url).toContain("/-43.3367,-22.8783;-43.34,-22.88;-43.4,-22.95;-43.3367,-22.8783?");
+    expect(retornoKm(CD_PADRAO, [perto.p, null, medio.p, null])).toBeCloseTo(haversineKm(medio.p, CD_PADRAO), 6);
+    expect(retornoKm(CD_PADRAO, [null])).toBe(0);
   });
 });

@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, FileDown, Loader2, MapPin, Truck, Undo2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { agruparNotasPorCliente, filtrarClientes, somarNotas, type ClienteSimulacao, type NotaSimulacao, type TotaisSimulacao } from "@/lib/simulacao-carros";
-import { agruparClientesPorMr, CD_PADRAO, distanciaRotaKm, moverItem, ordenarPorProximidade, type Ponto } from "@/lib/simulacao-rota";
+import { agruparClientesPorMr, CD_PADRAO, distanciaRotaKm, lerPercursoOsrm, moverItem, ordenarPorProximidade, retornoKm, urlPercursoOsrm, type PercursoRuas, type Ponto } from "@/lib/simulacao-rota";
 import { gerarResumoSimulacaoPDF } from "@/lib/simulacao-rota-pdf";
 import { useComercialParalelo } from "@/hooks/useComercialParalelo";
 import { getMacroRegiaoLabel } from "@/lib/macro-regioes";
@@ -45,6 +45,19 @@ async function coordenadaPorCep(cep: string | null | undefined): Promise<Ponto |
   } catch {
     return null;
   }
+}
+
+// Serviço público e gratuito: uma consulta por vez, para não ser recusado com muitos carros.
+let filaPercurso: Promise<unknown> = Promise.resolve();
+function percursoPelasRuas(paradas: Ponto[]): Promise<PercursoRuas> {
+  const consulta = filaPercurso.then(async () => {
+    const resposta = await fetch(urlPercursoOsrm(CD_PADRAO, paradas), { signal: AbortSignal.timeout(20000) });
+    const percurso = resposta.ok ? lerPercursoOsrm(await resposta.json()) : null;
+    if (!percurso) throw new Error("Percurso indisponível");
+    return percurso;
+  });
+  filaPercurso = consulta.catch(() => undefined);
+  return consulta;
 }
 
 /** Só leitura: coordenadas já usadas em rotas anteriores e, na falta delas, a posição aproximada do CEP. */
@@ -137,10 +150,30 @@ export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
   const totalMarcadas = somarNotas(marcadas);
   const semLocal = clientes.filter(c => !coords[c.chave]).length;
 
-  const carrosMontados = carros.map(carro => {
+  const carrosBase = carros.map(carro => {
     const doCarro = filtrarClientes(clientes, id => carro.notas.includes(id));
     const paradas = carro.ordem.map(ch => doCarro.find(c => c.chave === ch)).filter(Boolean) as ClienteSimulacao[];
-    return { ...carro, paradas, total: somarNotas(paradas.flatMap(c => c.notas)), distancia: distanciaRotaKm(CD_PADRAO, paradas.map(c => coords[c.chave])) };
+    const pontos = paradas.map(c => coords[c.chave]);
+    return { ...carro, paradas, pontos, localizados: pontos.filter(Boolean) as Ponto[] };
+  });
+  // Percurso pelas ruas (só consulta): refaz quando a ordem do carro muda; se falhar, o carro fica em linha reta.
+  const percursos = useQueries({
+    queries: carrosBase.map(c => ({
+      queryKey: ["simulacao-roteirizacao-percurso", c.localizados.map(p => `${p.lat},${p.lng}`).join(";")],
+      queryFn: () => percursoPelasRuas(c.localizados),
+      enabled: !localizando && c.localizados.length > 0,
+      staleTime: Infinity,
+      retry: 1,
+    })),
+  });
+  const carrosMontados = carrosBase.map((carro, i) => {
+    const percurso = percursos[i]?.data;
+    const ida = percurso ? percurso.idaKm : distanciaRotaKm(CD_PADRAO, carro.pontos);
+    const volta = percurso ? percurso.voltaKm : retornoKm(CD_PADRAO, carro.pontos);
+    return {
+      ...carro, total: somarNotas(carro.paradas.flatMap(c => c.notas)), distancia: ida, distanciaIdaVolta: ida + volta,
+      pelasRuas: !!percurso, calculando: !percurso && !!percursos[i]?.isFetching, linha: percurso?.linha,
+    };
   });
   const noMapa = carrosMontados.find(c => c.id === carroNoMapa) || null;
 
@@ -273,8 +306,9 @@ export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
                     cep: c.cep || "", cnpjDestinatario: c.cnpj || "", razaoSocial: c.destinatario, enderecoCompleto: c.endereco || "",
                     latitude: coords[c.chave]?.lat ?? null, longitude: coords[c.chave]?.lng ?? null,
                     totalNfs: c.notas.length, totalCaixas: somarNotas(c.notas).caixas, ordem: i + 1,
-                  }))} />
-                <p className="text-xs text-muted-foreground">Linha reta entre as paradas, na ordem definida; não é o percurso pelas ruas.</p>
+                  }))} linha={noMapa.linha} />
+                <p className="text-xs text-muted-foreground" data-testid="simrota-mapa-legenda">{noMapa.pelasRuas ? "Percurso pelas ruas, na ordem definida, incluindo a volta ao CD."
+                  : noMapa.calculando ? "Calculando o percurso pelas ruas…" : "Linha reta entre as paradas: o percurso pelas ruas não está disponível agora."}</p>
               </div>}
               {carrosMontados.length === 0 && <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">Marque as notas ao lado e clique em "Formar veículo".</p>}
               {carrosMontados.map(carro => <div key={carro.id} className={`space-y-3 rounded-lg border p-4 ${acima(carro.total) ? "border-destructive" : carro.id === carroNoMapa ? "border-primary" : ""}`}>
@@ -290,12 +324,15 @@ export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
                     <Button variant="outline" size="sm" onClick={() => desfazer(carro.id)} aria-label={`Desfazer carro ${carro.id}`}><Undo2 className="w-4 h-4 mr-1" /> Desfazer</Button>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
                   <div><p className="text-xs text-muted-foreground">Volume</p><p className="font-medium">{numero.format(carro.total.volume)}{capacidadeM3 > 0 ? ` / ${numero.format(capacidadeM3)}` : ""} m³</p></div>
                   <div><p className="text-xs text-muted-foreground">Peso</p><p className="font-medium">{numero.format(carro.total.peso)}{capacidadeKg > 0 ? ` / ${numero.format(capacidadeKg)}` : ""} kg</p></div>
                   <div><p className="text-xs text-muted-foreground">Caixas</p><p className="font-medium">{numero.format(carro.total.caixas)}</p></div>
-                  <div><p className="text-xs text-muted-foreground">Distância (linha reta)</p><p className="font-medium" data-testid={`simrota-distancia-${carro.id}`}>≈ {km.format(carro.distancia)} km</p></div>
+                  <div><p className="text-xs text-muted-foreground">Ida ({carro.pelasRuas ? "pelas ruas" : "linha reta"})</p><p className="font-medium" data-testid={`simrota-distancia-${carro.id}`}>≈ {km.format(carro.distancia)} km</p></div>
+                  <div><p className="text-xs text-muted-foreground">Ida + volta ao CD</p><p className="font-medium" data-testid={`simrota-idavolta-${carro.id}`}>≈ {km.format(carro.distanciaIdaVolta)} km</p></div>
                 </div>
+                {carro.calculando && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Calculando o percurso pelas ruas…</p>}
+                {!carro.pelasRuas && !carro.calculando && carro.localizados.length > 0 && !localizando && <p className="text-xs text-amber-700 dark:text-amber-400">Percurso pelas ruas indisponível agora: distância em linha reta.</p>}
                 {carro.total.semVolume > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{carro.total.semVolume} nota(s) sem m³ cadastrado: o volume real é maior.</p>}
                 <ol className="space-y-1 border-t pt-2">
                   {carro.paradas.map((cliente, i) => <li key={cliente.chave} className="flex items-center gap-2 text-sm" data-testid={`simrota-parada-${carro.id}`}>
