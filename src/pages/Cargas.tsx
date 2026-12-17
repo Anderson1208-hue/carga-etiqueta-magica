@@ -50,7 +50,8 @@ import { XMLDropzone, ParsedFile } from "@/components/XMLDropzone";
 import { TipoCargaBadge, chocolateRowClass } from "@/components/TipoCargaBadge";
 import { Badge } from "@/components/ui/badge";
 
-import { Plus, Truck, Loader2, FileText, Eye, Trash2, Printer, Package, AlertTriangle, FileUp, Box, FilePlus2, FileSignature, FileType, FileDown } from "lucide-react";
+import { Plus, Truck, Loader2, FileText, Eye, Trash2, Printer, Package, AlertTriangle, FileUp, Box, FilePlus2, FileSignature, FileType, FileDown, Route } from "lucide-react";
+import { SimularRoteirizacaoDialog } from "@/components/cargas/SimularRoteirizacaoDialog";
 import { UploadCubagemDialog } from "@/components/cargas/UploadCubagemDialog";
 import { AtualizarM3XmlDialog } from "@/components/cargas/AtualizarM3XmlDialog";
 import { AtualizarM3TxtDocileDialog } from "@/components/cargas/AtualizarM3TxtDocileDialog";
@@ -101,6 +102,7 @@ export default function Cargas() {
   const [cteCarga, setCteCarga] = useState<Carga | null>(null);
   const [minutaCarga, setMinutaCarga] = useState<Carga | null>(null);
   const [addXmlCarga, setAddXmlCarga] = useState<Carga | null>(null);
+  const [simularCarga, setSimularCarga] = useState<Carga | null>(null);
   const [filtroTipoCarga, setFiltroTipoCarga] = useState<string>("todos");
 
   async function handlePrintNotaCarga(carga: Carga) {
@@ -791,6 +793,9 @@ export default function Cargas() {
                         <Button variant="ghost" size="sm" onClick={() => setM3TxtDocileCarga(carga)} title="Atualizar m³ via TXT Docile">
                           <FileType className="w-4 h-4" />
                         </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setSimularCarga(carga)} title="Simular roteirização (nada é salvo)" aria-label={`Simular roteirização da carga ${carga.numero_carga || carga.placa || ""}`}>
+                          <Route className="w-4 h-4" />
+                        </Button>
                         <Link to={`/romaneio?carga=${carga.id}`}>
                           <Button variant="ghost" size="sm" title="Romaneio"><FileText className="w-4 h-4" /></Button>
                         </Link>
@@ -898,6 +903,13 @@ export default function Cargas() {
             cargaId={ediCacauCarga.id}
             cargaPlaca={ediCacauCarga.placa}
             onUpdated={loadCargas}
+          />
+        )}
+        {simularCarga && (
+          <SimularRoteirizacaoDialog
+            cargaId={simularCarga.id}
+            titulo={simularCarga.numero_carga || simularCarga.placa || ""}
+            onClose={() => setSimularCarga(null)}
           />
         )}
         {/* Adicionar XML à Carga Dialog */}

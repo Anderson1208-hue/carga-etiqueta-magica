@@ -31,6 +31,9 @@ export interface NotaResumo {
 
 export interface ClienteSimulacao {
   chave: string;
+  cnpj?: string | null;
+  cep?: string | null;
+  endereco?: string;
   destinatario: string;
   bairro: string;
   cidade: string;
@@ -61,6 +64,9 @@ export function agruparNotasPorCliente(notas: NotaSimulacao[]): ClienteSimulacao
     const chave = chaveCliente(nf);
     const cliente = clientes.get(chave) || {
       chave,
+      cnpj: nf.cnpj_destinatario,
+      cep: nf.dest_cep,
+      endereco: [nf.dest_logradouro, nf.dest_numero, nf.dest_bairro, nf.dest_cidade].filter(Boolean).join(", "),
       destinatario: nf.dest_razao_social || "Destinatário não informado",
       bairro: nf.dest_bairro || "Bairro não informado",
       cidade: nf.dest_cidade || "Cidade não informada",
