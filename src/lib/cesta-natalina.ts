@@ -6,7 +6,8 @@ export const CESTA_REGEX = /\b(emb\.?|embalagem)\s*cesta\b/i;
 
 // Caixa natalina corporativa (Cacau, Anderson 15/12/2026): a própria caixa é o volume (un. CX);
 // os demais itens da NF vão dentro dela. A quantidade de caixas é a do item, não o <qVol>.
-export const CAIXA_NATALINA_REGEX = /\bcaixa\s+natalina\s+corporativa\b/i;
+// Aceita também a forma abreviada "CAIXA NATALINA CORP CORINGA" (cód. 1004432, Anderson 17/12/2026).
+export const CAIXA_NATALINA_REGEX = /\bcaixa\s+natalina\s+corp(orativa)?\b/i;
 const ehCaixaNatalina = (x: string | null | undefined) => CAIXA_NATALINA_REGEX.test(String(x ?? ""));
 
 export function isNfCesta(xProds: (string | null | undefined)[]): boolean {

@@ -58,6 +58,15 @@ describe("caixa natalina corporativa", () => {
     expect(itensParaEtiquetas(itens.slice(0, 2), (i) => i.x_prod)).toEqual(itens.slice(0, 2));
     expect(itensParaEtiquetas(cestaAntiga, (i) => i.x)).toEqual(cestaAntiga);
   });
+  it("NF 4645701: caixa natalina abreviada (CORP CORINGA) também é cesta, 2 caixas", () => {
+    const nf = [
+      { x_prod: "PANETTONE GOTAS 450GX18UN", q_com: 6 },
+      { x_prod: "TAB CHOC LACREME AO LEITE 100GX38UN", q_com: 6 },
+      { x_prod: "CAIXA NATALINA CORP CORINGA 1,18KGX3UN", q_com: 2 },
+    ];
+    expect(caixasNf({ itens_nf: nf, qtd_volumes: null })).toBe(2);
+    expect(itensParaEtiquetas(nf, (i) => i.x_prod)).toEqual([nf[2]]);
+  });
   it("totalizado da NF 4645749 mantém somente as 40 cestas", () => {
     const itensReais = [
       { x_prod: "BISCOITO COBERTO AO LEITE 100GX15UN", q_com: 120 },
