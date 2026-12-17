@@ -1,3 +1,18 @@
+import { somarNotas, type ClienteSimulacao } from "./simulacao-carros";
+
+/** Agrupa apenas os clientes recebidos, sem mudar notas ou a montagem manual. */
+export function agruparClientesPorMr(clientes: ClienteSimulacao[]) {
+  const grupos = new Map<number, ClienteSimulacao[]>();
+  for (const cliente of clientes) {
+    const grupo = grupos.get(cliente.macroRegiao) || [];
+    grupo.push(cliente);
+    grupos.set(cliente.macroRegiao, grupo);
+  }
+  return Array.from(grupos, ([macroRegiao, clientes]) => ({
+    macroRegiao, clientes, total: somarNotas(clientes.flatMap(c => c.notas)),
+  })).sort((a, b) => a.macroRegiao - b.macroRegiao);
+}
+
 export interface Ponto {
   lat: number;
   lng: number;

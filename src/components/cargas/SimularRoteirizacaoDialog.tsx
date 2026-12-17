@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, Loader2, MapPin, Truck, Undo2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { agruparNotasPorCliente, filtrarClientes, somarNotas, type ClienteSimulacao, type NotaSimulacao, type TotaisSimulacao } from "@/lib/simulacao-carros";
-import { CD_PADRAO, distanciaRotaKm, moverItem, ordenarPorProximidade, type Ponto } from "@/lib/simulacao-rota";
+import { agruparClientesPorMr, CD_PADRAO, distanciaRotaKm, moverItem, ordenarPorProximidade, type Ponto } from "@/lib/simulacao-rota";
+import { useComercialParalelo } from "@/hooks/useComercialParalelo";
 import { getMacroRegiaoLabel } from "@/lib/macro-regioes";
 import { MapaRoteirizacao } from "@/components/roteirizacao/MapaRoteirizacao";
 import { Button } from "@/components/ui/button";
@@ -85,6 +86,7 @@ async function buscarCoordenadas(clientes: ClienteSimulacao[]): Promise<Record<s
 }
 
 export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
+  const { allowed: agruparPorMr } = useComercialParalelo();
   const [capacidadeM3, setCapacidadeM3] = useState(30);
   const [capacidadeKg, setCapacidadeKg] = useState(8000);
   const [busca, setBusca] = useState("");
@@ -127,6 +129,9 @@ export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
   const visiveis = useMemo(() => !termo ? disponiveis : disponiveis.filter(c =>
     [c.destinatario, c.bairro, c.cidade, ...c.notas.map(n => n.numero)].some(t => t.toLocaleUpperCase("pt-BR").includes(termo))), [disponiveis, termo]);
   const notasDisponiveis = disponiveis.flatMap(c => c.notas);
+  const gruposVisiveis = useMemo(() => agruparPorMr ? agruparClientesPorMr(visiveis) : [{
+    macroRegiao: 0, clientes: visiveis, total: somarNotas(visiveis.flatMap(c => c.notas)),
+  }], [agruparPorMr, visiveis]);
   const marcadas = notasDisponiveis.filter(n => selecionadas.has(n.id));
   const totalMarcadas = somarNotas(marcadas);
   const semLocal = clientes.filter(c => !coords[c.chave]).length;
@@ -195,13 +200,14 @@ export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
           : <div className="grid gap-4 lg:grid-cols-2">
             <section className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold">Notas por cliente</h3>
+                <h3 className="font-semibold">{agruparPorMr ? "Notas por MR e cliente" : "Notas por cliente"}</h3>
                 <div className="flex gap-2">
                   <Button variant="ghost" size="sm" onClick={() => alternar(visiveis.flatMap(c => c.notas.map(n => n.id)), true)} disabled={visiveis.length === 0}>Marcar todas</Button>
                   <Button variant="ghost" size="sm" onClick={() => setSelecionadas(new Set())} disabled={marcadas.length === 0}>Desmarcar</Button>
                 </div>
               </div>
               <Input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar por cliente, bairro, cidade ou nota" aria-label="Buscar notas" />
+              {agruparPorMr && <p className="text-xs text-muted-foreground">Agrupamento por MR exclusivo para você. Totais das notas disponíveis nesta busca; nada é salvo.</p>}
               {localizando && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" /> Localizando os endereços no mapa…</p>}
               {erroCoords && <p role="alert" className="text-xs text-destructive">Não foi possível localizar os endereços; a montagem dos veículos continua disponível, sem mapa.</p>}
               {!localizando && !erroCoords && semLocal > 0 && <p className="text-xs text-amber-700 dark:text-amber-400">{semLocal} cliente(s) sem localização: não aparecem no mapa nem entram na distância.</p>}
@@ -215,7 +221,18 @@ export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
               </div>
               {disponiveis.length === 0 && <p className="text-sm text-muted-foreground">Todas as notas já estão em um veículo.</p>}
               {disponiveis.length > 0 && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nenhum cliente encontrado para essa busca.</p>}
-              {visiveis.map(cliente => {
+              {gruposVisiveis.map(grupo => <div key={grupo.macroRegiao} className="space-y-2" data-testid={agruparPorMr ? `simrota-mr-${grupo.macroRegiao}` : undefined}>
+                {agruparPorMr && <label className="flex cursor-pointer items-start gap-3 rounded-lg border bg-muted p-3">
+                  <Checkbox className="mt-0.5"
+                    checked={grupo.clientes.every(c => c.notas.every(n => selecionadas.has(n.id))) ? true : grupo.clientes.some(c => c.notas.some(n => selecionadas.has(n.id))) ? "indeterminate" : false}
+                    onCheckedChange={v => alternar(grupo.clientes.flatMap(c => c.notas.map(n => n.id)), v === true)}
+                    aria-label={`Selecionar notas da MR ${grupo.macroRegiao}`} />
+                  <span>
+                    <span className="block text-sm font-semibold">{getMacroRegiaoLabel(grupo.macroRegiao)}</span>
+                    <span className="block text-xs">{grupo.clientes.length} cliente(s) · {linhaTotais(grupo.total)}</span>
+                  </span>
+                </label>}
+              {grupo.clientes.map(cliente => {
                 const ids = cliente.notas.map(n => n.id);
                 const qtd = ids.filter(id => selecionadas.has(id)).length;
                 return <div key={cliente.chave} className="rounded-lg border">
@@ -236,6 +253,7 @@ export function SimularRoteirizacaoDialog({ cargaId, titulo, onClose }: Props) {
                   </div>
                 </div>;
               })}
+              </div>)}
             </section>
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-2">
