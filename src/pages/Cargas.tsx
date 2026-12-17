@@ -4,6 +4,7 @@ import { generateNotaDeCargaPDF, printBlob } from "@/lib/pdf-generator";
 import { fetchEnderecamentosByNfIds } from "@/lib/enderecamento";
 import { getMacroRegiao } from "@/lib/macro-regioes";
 import { calculateBoxes } from "@/lib/xml-parser";
+import { itensParaEtiquetas } from "@/lib/cesta-natalina";
 import { salvarQtdVolumesCesta } from "@/lib/salvar-qtd-volumes";
 import { isEmitenteCacau } from "@/lib/embarcadores-cacau";
 import { supabase } from "@/integrations/supabase/client";
@@ -328,7 +329,7 @@ export default function Cargas() {
       const nfsPayload = successFiles.map((file) => {
         const nf = file.data;
         const groupedItems: Record<string, { xProd: string; qCom: number }> = {};
-        nf.itens.forEach((item) => {
+        itensParaEtiquetas(nf.itens, (item) => item.xProd).forEach((item) => {
           if (groupedItems[item.cProd]) {
             groupedItems[item.cProd].qCom += item.qCom;
           } else {

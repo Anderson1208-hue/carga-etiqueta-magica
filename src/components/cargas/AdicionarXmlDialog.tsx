@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { XMLDropzone, ParsedFile } from "@/components/XMLDropzone";
 import { calculateBoxes } from "@/lib/xml-parser";
+import { itensParaEtiquetas } from "@/lib/cesta-natalina";
 import { salvarQtdVolumesCesta } from "@/lib/salvar-qtd-volumes";
 import { isEmitenteCacau } from "@/lib/embarcadores-cacau";
 import { supabase } from "@/integrations/supabase/client";
@@ -75,7 +76,7 @@ export function AdicionarXmlDialog({
           string,
           { c_prod: string; x_prod: string; total: number }
         >();
-        d.itens.forEach((it) => {
+        itensParaEtiquetas(d.itens, (it) => it.xProd).forEach((it) => {
           const total = calculateBoxes(it.qCom);
           const existing = grouped.get(it.cProd);
           if (existing) {

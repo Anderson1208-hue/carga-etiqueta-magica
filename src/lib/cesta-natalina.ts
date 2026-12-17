@@ -13,6 +13,12 @@ export function isNfCesta(xProds: (string | null | undefined)[]): boolean {
   return xProds.some((x) => CESTA_REGEX.test(String(x ?? "")));
 }
 
+/** Na caixa natalina corporativa, só a embalagem recebe etiquetas; os produtos vão dentro dela. */
+export function itensParaEtiquetas<T>(itens: T[], getXProd: (i: T) => string | null | undefined): T[] {
+  const caixas = itens.filter((i) => ehCaixaNatalina(getXProd(i)));
+  return caixas.length > 0 ? caixas : itens;
+}
+
 export function itensConferencia<T>(itens: T[], getXProd: (i: T) => string | null | undefined): T[] {
   const caixas = itens.filter((i) => ehCaixaNatalina(getXProd(i)));
   if (caixas.length > 0) return caixas;

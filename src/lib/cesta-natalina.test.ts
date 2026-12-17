@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { itensConferencia, itensNotaDeCarga, caixasNf } from "./cesta-natalina";
+import { itensConferencia, itensNotaDeCarga, itensParaEtiquetas, caixasNf } from "./cesta-natalina";
 
 const x = (i: { x: string; q: number }) => i.x;
 const q = (i: { x: string; q: number }) => i.q;
@@ -49,6 +49,14 @@ describe("caixa natalina corporativa", () => {
   });
   it("nota comum continua contando todos os itens", () => {
     expect(caixasNf({ itens_nf: itens.slice(0, 2), qtd_volumes: null })).toBe(30);
+  });
+  it("gera etiquetas somente para o código da caixa natalina", () => {
+    expect(itensParaEtiquetas(itens, (i) => i.x_prod)).toEqual([itens[2]]);
+  });
+  it("mantém a geração de etiquetas das demais notas", () => {
+    const cestaAntiga = [{ x: "Emb. Cesta Bauducco 15 Itens", q: 10 }, { x: "Panettone", q: 10 }];
+    expect(itensParaEtiquetas(itens.slice(0, 2), (i) => i.x_prod)).toEqual(itens.slice(0, 2));
+    expect(itensParaEtiquetas(cestaAntiga, (i) => i.x)).toEqual(cestaAntiga);
   });
   it("totalizado da NF 4645749 mantém somente as 40 cestas", () => {
     const itensReais = [
