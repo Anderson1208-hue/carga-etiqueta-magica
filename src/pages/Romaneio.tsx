@@ -87,6 +87,7 @@ interface NotaFiscalData {
     cProd: string;
     xProd: string;
     qCom: number;
+    uCom?: string | null;
   }[];
 }
 
@@ -199,7 +200,8 @@ export default function Romaneio() {
             itens_nf(
               c_prod,
               x_prod,
-              q_com
+              q_com,
+              u_com
             )
           `)
           .eq("carga_id", cargaId)
@@ -263,6 +265,7 @@ export default function Romaneio() {
           cProd: item.c_prod,
           xProd: item.x_prod,
           qCom: item.q_com,
+          uCom: item.u_com,
         })),
       }));
 

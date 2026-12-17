@@ -14,15 +14,26 @@ export function isNfCesta(xProds: (string | null | undefined)[]): boolean {
   return xProds.some((x) => CESTA_REGEX.test(String(x ?? "")));
 }
 
-/** Na caixa natalina corporativa, só a embalagem recebe etiquetas; os produtos vão dentro dela. */
+// Na NF de caixa natalina, os produtos que vão DENTRO dela vêm em unidade (UN, 3 por caixa);
+// os produtos avulsos da mesma nota vêm em caixa (CX) e continuam valendo como caixas
+// (Anderson 17/12/2026, ex.: NF 4645803 cód. 1004227). Sem a unidade, mantém só a caixa.
+const unidadeDe = (i: unknown) => {
+  const o = i as { u_com?: string | null; uCom?: string | null } | null;
+  return String(o?.u_com ?? o?.uCom ?? "").trim().toUpperCase();
+};
+function itensCaixaNatalina<T>(itens: T[], getXProd: (i: T) => string | null | undefined): T[] | null {
+  if (!itens.some((i) => ehCaixaNatalina(getXProd(i)))) return null;
+  return itens.filter((i) => ehCaixaNatalina(getXProd(i)) || unidadeDe(i) === "CX");
+}
+
+/** Na caixa natalina, recebem etiqueta a embalagem e os produtos avulsos (CX); o conteúdo (UN) não. */
 export function itensParaEtiquetas<T>(itens: T[], getXProd: (i: T) => string | null | undefined): T[] {
-  const caixas = itens.filter((i) => ehCaixaNatalina(getXProd(i)));
-  return caixas.length > 0 ? caixas : itens;
+  return itensCaixaNatalina(itens, getXProd) ?? itens;
 }
 
 export function itensConferencia<T>(itens: T[], getXProd: (i: T) => string | null | undefined): T[] {
-  const caixas = itens.filter((i) => ehCaixaNatalina(getXProd(i)));
-  if (caixas.length > 0) return caixas;
+  const caixas = itensCaixaNatalina(itens, getXProd);
+  if (caixas) return caixas;
   const cestas = itens.filter((i) => CESTA_REGEX.test(String(getXProd(i) ?? "")));
   return cestas.length > 0 ? cestas.slice(0, 1) : itens;
 }
@@ -58,8 +69,8 @@ export function itensCaixasNf(
   qtdVolumes: number | null | undefined,
 ): { q_com: number }[] {
   const lista = itens || [];
-  const caixas = lista.filter((i) => ehCaixaNatalina(i.x_prod));
-  if (caixas.length > 0) return caixas.map((i) => ({ q_com: Number(i.q_com) }));
+  const caixas = itensCaixaNatalina(lista, (i) => i.x_prod);
+  if (caixas) return caixas.map((i) => ({ q_com: Number(i.q_com) }));
   if (qtdVolumes && qtdVolumes > 0 && isNfCesta(lista.map((i) => i.x_prod))) return [{ q_com: qtdVolumes }];
   return lista.map((i) => ({ q_com: Number(i.q_com) }));
 }

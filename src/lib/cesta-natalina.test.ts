@@ -80,4 +80,15 @@ describe("caixa natalina corporativa", () => {
     expect(r).toHaveLength(1);
     expect(r[0].qtdCaixas).toBe(40);
   });
+  it("NF 4645803: produto avulso em CX mantém etiqueta e caixa; conteúdo em UN não", () => {
+    const nf = [
+      { x_prod: "TAB CHOC LACREME AO LEITE 100GX38UN", q_com: 6, u_com: "UN" },
+      { x_prod: "PANETTONE GOTAS 450GX18UN", q_com: 6, u_com: "UN" },
+      { x_prod: "BISCOITO WAFER COB MIL FOLHAS 120GX14UN", q_com: 1, u_com: "CX" },
+      { x_prod: "CAIXA NATALINA CORP CORINGA 1,18KGX3UN", q_com: 2, u_com: "CX" },
+    ];
+    expect(itensParaEtiquetas(nf, (i) => i.x_prod)).toEqual([nf[2], nf[3]]);
+    expect(caixasNf({ itens_nf: nf, qtd_volumes: null })).toBe(3);
+    expect(itensNotaDeCarga(nf, (i) => i.x_prod, (i) => i.q_com, null).map((r) => r.qtdCaixas)).toEqual([1, 2]);
+  });
 });

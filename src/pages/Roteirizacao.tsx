@@ -311,7 +311,7 @@ export default function Roteirizacao() {
               peso_bruto,
               peso_liquido,
               volume_m3,
-              qtd_volumes, itens_nf(q_com, x_prod)
+              qtd_volumes, itens_nf(q_com, x_prod, u_com)
             `)
             .in("carga_id", chunk)
             .order("numero_nf", { ascending: true })
@@ -422,7 +422,7 @@ export default function Roteirizacao() {
             id, numero_nf, carga_id, cnpj_destinatario,
             dest_razao_social, dest_logradouro, dest_numero,
             dest_bairro, dest_cidade, dest_uf, dest_cep,
-            peso_bruto, peso_liquido, volume_m3, qtd_volumes, itens_nf(q_com, x_prod)
+            peso_bruto, peso_liquido, volume_m3, qtd_volumes, itens_nf(q_com, x_prod, u_com)
           `)
           .in("id", batch);
         if (data) allNfs.push(...data);
@@ -1337,7 +1337,7 @@ export default function Roteirizacao() {
         .from("veiculo_nfs")
         .select(`
           id, nf_id, carga_origem_id,
-          notas_fiscais!inner(numero_nf, dest_razao_social, dest_bairro, dest_cep, dest_logradouro, dest_numero, dest_cidade, dest_uf, peso_bruto, volume_m3, cnpj_destinatario, razao_social_emitente, qtd_volumes, itens_nf(q_com, x_prod))
+          notas_fiscais!inner(numero_nf, dest_razao_social, dest_bairro, dest_cep, dest_logradouro, dest_numero, dest_cidade, dest_uf, peso_bruto, volume_m3, cnpj_destinatario, razao_social_emitente, qtd_volumes, itens_nf(q_com, x_prod, u_com))
         `)
         .eq("veiculo_id", veiculoId)
         .limit(2000);
@@ -1429,7 +1429,7 @@ export default function Roteirizacao() {
           .from("veiculo_nfs")
           .select(`
             nf_id, carga_origem_id,
-            notas_fiscais!inner(numero_nf, dest_razao_social, dest_bairro, dest_cep, dest_logradouro, dest_numero, dest_cidade, dest_uf, peso_bruto, volume_m3, cnpj_destinatario, razao_social_emitente, data_emissao, qtd_volumes, itens_nf(q_com, x_prod))
+            notas_fiscais!inner(numero_nf, dest_razao_social, dest_bairro, dest_cep, dest_logradouro, dest_numero, dest_cidade, dest_uf, peso_bruto, volume_m3, cnpj_destinatario, razao_social_emitente, data_emissao, qtd_volumes, itens_nf(q_com, x_prod, u_com))
           `)
           .eq("veiculo_id", veiculo.id)
           .limit(2000);
@@ -1531,7 +1531,7 @@ export default function Roteirizacao() {
           .from("veiculo_nfs")
           .select(`
             id, nf_id, carga_origem_id,
-            notas_fiscais!inner(numero_nf, dest_razao_social, dest_bairro, dest_cep, dest_logradouro, dest_numero, dest_cidade, dest_uf, peso_bruto, volume_m3, cnpj_destinatario, razao_social_emitente, qtd_volumes, itens_nf(q_com, x_prod))
+            notas_fiscais!inner(numero_nf, dest_razao_social, dest_bairro, dest_cep, dest_logradouro, dest_numero, dest_cidade, dest_uf, peso_bruto, volume_m3, cnpj_destinatario, razao_social_emitente, qtd_volumes, itens_nf(q_com, x_prod, u_com))
           `)
           .eq("veiculo_id", veiculo.id)
           .order("id")
@@ -1629,7 +1629,7 @@ export default function Roteirizacao() {
             id, numero_nf, cnpj_emitente, razao_social_emitente, cnpj_destinatario,
             dest_razao_social, dest_logradouro, dest_numero, dest_bairro,
             dest_cidade, dest_uf, dest_cep, data_emissao, peso_bruto, volume_m3, qtd_volumes,
-            itens_nf(c_prod, x_prod, q_com)
+            itens_nf(c_prod, x_prod, q_com, u_com)
           )
         `)
         .eq("veiculo_id", veiculo.id)

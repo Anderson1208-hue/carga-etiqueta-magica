@@ -35,7 +35,7 @@ export function SimularCarrosDialog({ agendamentos, disabled }: Props) {
       const todas: NotaSimulacao[] = [];
       for (let i = 0; i < nfIds.length; i += LOTE) {
         const { data, error } = await supabase.from("notas_fiscais")
-          .select("id, numero_nf, razao_social_emitente, cnpj_emitente, dest_razao_social, cnpj_destinatario, dest_bairro, dest_cidade, dest_cep, dest_logradouro, dest_numero, peso_bruto, volume_m3, qtd_volumes, itens_nf(q_com, x_prod)")
+          .select("id, numero_nf, razao_social_emitente, cnpj_emitente, dest_razao_social, cnpj_destinatario, dest_bairro, dest_cidade, dest_cep, dest_logradouro, dest_numero, peso_bruto, volume_m3, qtd_volumes, itens_nf(q_com, x_prod, u_com)")
           .in("id", nfIds.slice(i, i + LOTE));
         if (error) throw error;
         todas.push(...((data || []) as NotaSimulacao[]));

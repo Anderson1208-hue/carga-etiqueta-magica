@@ -280,7 +280,7 @@ export function ReroteirizarVeiculoDialog({
             id, numero_nf, cnpj_destinatario, dest_razao_social,
             dest_logradouro, dest_numero, dest_bairro, dest_cidade, dest_uf, dest_cep,
             peso_bruto, volume_m3,
-            qtd_volumes, itens_nf(q_com, x_prod)
+            qtd_volumes, itens_nf(q_com, x_prod, u_com)
           )
         `)
         .eq("veiculo_id", veiculoId);
