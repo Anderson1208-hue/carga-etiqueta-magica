@@ -113,6 +113,7 @@ const agendamentoColors: Record<string, string> = {
   "PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA": "bg-muted text-muted-foreground",
   "FALTA DIRETA DO CD": "bg-destructive/10 text-destructive",
   "SINISTRO": "bg-destructive/10 text-destructive",
+  "NOTA CANCELADA": "bg-destructive/10 text-destructive",
   "DEVOLUCAO": "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
 };
 

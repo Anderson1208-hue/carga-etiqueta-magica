@@ -42,6 +42,7 @@ const STATUS_OPTIONS = [
   { value: "PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA", label: "Perda de agendamento, aguardando nova agenda" },
   { value: "FALTA DIRETA DO CD", label: "Falta Direta do CD" },
   { value: "SINISTRO", label: "Sinistro" },
+  { value: "NOTA CANCELADA", label: "Nota cancelada" },
   { value: "DEVOLUCAO", label: "Devolução" },
 ];
 
@@ -67,7 +68,7 @@ export default function RelatorioAgendamentosFornecedor() {
     setLoading(true);
     try {
       // Statuses sem data_agendamento (pendentes) — sempre incluir quando o filtro permite
-      const STATUS_SEM_DATA = ["AGUARDANDO AGENDA", "AGUARDANDO REAGENDA", "FALTA DIRETA DO CD"];
+      const STATUS_SEM_DATA = ["AGUARDANDO AGENDA", "AGUARDANDO REAGENDA", "FALTA DIRETA DO CD", "NOTA CANCELADA"];
 
       // 1) Agendamentos com data dentro do período
       let qComData = supabase
@@ -292,6 +293,7 @@ export default function RelatorioAgendamentosFornecedor() {
       "PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA": "bg-muted text-muted-foreground",
       "FALTA DIRETA DO CD": "bg-destructive/10 text-destructive",
       SINISTRO: "bg-destructive/10 text-destructive",
+      "NOTA CANCELADA": "bg-destructive/10 text-destructive",
       DEVOLUCAO: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
     };
     return <Badge className={map[status] || ""}>{status}</Badge>;

@@ -8,6 +8,14 @@ import {
 } from "./agendamento-status";
 
 describe("novos status de agendamento", () => {
+  it("Nota cancelada não exige data, bloqueia a Preparação e preserva o veículo", () => {
+    expect(agendamentoExigeData("NOTA CANCELADA")).toBe(false);
+    expect(agendamentoBloqueiaPreparacao("NOTA CANCELADA")).toBe(true);
+    expect(agendamentoLiberaParaDeposito("NOTA CANCELADA")).toBe(false);
+    expect(agendamentoPrioridadePreparacao("NOTA CANCELADA")).toBe(false);
+    expect(isReentregaStatus("NOTA CANCELADA")).toBe(false);
+  });
+
   it.each(["REENTREGA COM CUSTO", "REENTREGA SEM CUSTO"])(
     "%s não exige data, mas segue o fluxo de reentrega",
     (status) => {

@@ -13,6 +13,7 @@ export type AgendamentoStatus =
   | "PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA"
   | "FALTA DIRETA DO CD"
   | "SINISTRO"
+  | "NOTA CANCELADA"
   | "DEVOLUCAO";
 
 export function isReentregaStatus(status: string | null | undefined): boolean {
@@ -33,6 +34,7 @@ export function agendamentoBloqueiaPreparacao(status: string | null | undefined)
     "DEVOLUCAO",
     "FALTA DIRETA DO CD",
     "SINISTRO",
+    "NOTA CANCELADA",
   ].includes(status);
 }
 

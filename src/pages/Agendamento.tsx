@@ -110,6 +110,7 @@ const STATUS_OPTIONS: { value: AgendamentoStatus; label: string; icon: React.Rea
   { value: "PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA", label: "Perda de agendamento, aguardando nova agenda", icon: <Clock className="w-4 h-4 shrink-0" />, color: "bg-muted text-muted-foreground", requiresDate: false },
   { value: "FALTA DIRETA DO CD", label: "Falta Direta do CD", icon: <PackageX className="w-4 h-4" />, color: "bg-destructive/10 text-destructive", requiresDate: false },
   { value: "SINISTRO", label: "Sinistro", icon: <PackageX className="w-4 h-4" />, color: "bg-destructive/10 text-destructive", requiresDate: false },
+  { value: "NOTA CANCELADA", label: "Nota cancelada", icon: <PackageX className="w-4 h-4" />, color: "bg-destructive/10 text-destructive", requiresDate: false },
   { value: "DEVOLUCAO", label: "Devolução", icon: <PackageX className="w-4 h-4" />, color: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200", requiresDate: false },
 ];
 
@@ -499,7 +500,7 @@ export default function Agendamento() {
       const { error } = await supabase.from("agendamentos").insert({
         nf_id: selectedNf.id,
         status: finalStatus,
-        data_agendamento: agStatus !== "ENTREGA IMEDIATA AGUARDANDO DEFINIÇÃO" && agDate ? format(agDate, "yyyy-MM-dd") : null,
+        data_agendamento: agStatus !== "NOTA CANCELADA" && agStatus !== "ENTREGA IMEDIATA AGUARDANDO DEFINIÇÃO" && agDate ? format(agDate, "yyyy-MM-dd") : null,
         observacao: agObs || null,
         created_by: user.id,
       });
@@ -549,7 +550,7 @@ export default function Agendamento() {
       const inserts = Array.from(selectedNfIds).map(nfId => ({
         nf_id: nfId,
         status: finalStatus,
-        data_agendamento: bulkStatus !== "ENTREGA IMEDIATA AGUARDANDO DEFINIÇÃO" && bulkDate ? format(bulkDate, "yyyy-MM-dd") : null,
+        data_agendamento: bulkStatus !== "NOTA CANCELADA" && bulkStatus !== "ENTREGA IMEDIATA AGUARDANDO DEFINIÇÃO" && bulkDate ? format(bulkDate, "yyyy-MM-dd") : null,
         observacao: bulkObs || null,
         created_by: user.id,
       }));
