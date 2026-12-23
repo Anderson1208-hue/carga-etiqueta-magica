@@ -41,3 +41,15 @@ export function agendamentoBloqueiaPreparacao(status: string | null | undefined)
 export function agendamentoPrioridadePreparacao(status: string | null | undefined): boolean {
   return status === "AGUARDANDO AGENDA" || status === "PERDA DE AGENDAMENTO, AGUARDANDO NOVA AGENDA";
 }
+
+// Exceção operacional exclusiva da Preparação; não altera o calendário RJ.
+export function agendaLiberadaPorDataPreparacao(
+  dataAgenda: string,
+  limiteNormal: string,
+  hoje: string,
+): boolean {
+  return dataAgenda <= limiteNormal || (
+    dataAgenda === "2026-12-28" &&
+    hoje >= "2026-12-23" && hoje <= "2026-12-27"
+  );
+}

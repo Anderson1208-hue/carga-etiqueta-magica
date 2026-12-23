@@ -47,6 +47,7 @@ import { gerarPreparacaoPdf } from "@/lib/preparacao-pdf";
 import { proximoDiaUtilApos } from "@/lib/feriados-rj";
 import { correspondeBuscaPreparacao } from "@/lib/preparacao-busca";
 import {
+  agendaLiberadaPorDataPreparacao,
   agendamentoBloqueiaPreparacao,
   agendamentoPrioridadePreparacao,
   isReentregaStatus,
@@ -243,6 +244,8 @@ export default function Programacao() {
       hoje.setHours(0, 0, 0, 0);
       const proximoDiaUtil = proximoDiaUtilApos(hoje);
       const limiteLiberacao = format(proximoDiaUtil, "yyyy-MM-dd");
+      const hojeIso = format(hoje, "yyyy-MM-dd");
+      const agendaLiberada = (data: string) => agendaLiberadaPorDataPreparacao(data, limiteLiberacao, hojeIso);
 
       const ehAgendada = (ag?: { status: string }) => !!ag && (ag.status === 'AGENDAMENTO' || isReentregaStatus(ag.status));
       // CNPJs com agenda liberada hoje: suas agendas futuras entram como opção de antecipação.
@@ -252,7 +255,7 @@ export default function Programacao() {
         const ag = agendamentoMap.get(nf.id);
         const bloqueada = ag && (
           (agendamentoBloqueiaPreparacao(ag.status) || ag.status === 'ENTREGA IMEDIATA AGUARDANDO DEFINIÇÃO') ||
-          (ehAgendada(ag) && !!ag.data_agendamento && ag.data_agendamento > limiteLiberacao)
+          (ehAgendada(ag) && !!ag.data_agendamento && !agendaLiberada(ag.data_agendamento))
         );
         if (!bloqueada) cnpjsLiberados.add(nf.cnpj_destinatario);
       }
@@ -270,7 +273,7 @@ export default function Programacao() {
               return !!nf.cnpj_destinatario && cnpjsLiberados.has(nf.cnpj_destinatario);
             }
             // AGENDAMENTO ou REENTREGA: libera na véspera (data <= amanhã)
-            if (ehAgendada(ag) && ag.data_agendamento && ag.data_agendamento > limiteLiberacao) {
+            if (ehAgendada(ag) && ag.data_agendamento && !agendaLiberada(ag.data_agendamento)) {
               if (nf.cnpj_destinatario && cnpjsLiberados.has(nf.cnpj_destinatario)) {
                 antecipadas.add(nf.id);
                 return true;

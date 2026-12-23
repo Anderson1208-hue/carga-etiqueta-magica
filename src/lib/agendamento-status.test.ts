@@ -1,11 +1,38 @@
 import { describe, expect, it } from "vitest";
 import {
+  agendaLiberadaPorDataPreparacao,
   agendamentoBloqueiaPreparacao,
   agendamentoPrioridadePreparacao,
   agendamentoExigeData,
   agendamentoLiberaParaDeposito,
   isReentregaStatus,
 } from "./agendamento-status";
+
+describe("exceção de expedição Natal 2026 na Preparação", () => {
+  it.each(["2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"])(
+    "libera a agenda de 28/12 em %s sem mudar a data",
+    (hoje) => expect(agendaLiberadaPorDataPreparacao("2026-12-28", "2026-12-24", hoje)).toBe(true),
+  );
+
+  it("não antecipa outras agendas nem ativa antes de 23/12", () => {
+    for (const data of ["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-29", "2027-01-04"]) {
+      expect(agendaLiberadaPorDataPreparacao(data, "2026-12-24", "2026-12-23")).toBe(false);
+    }
+    expect(agendaLiberadaPorDataPreparacao("2026-12-28", "2026-12-23", "2026-12-22")).toBe(false);
+  });
+
+  it("preserva a liberação normal e encerra a exceção após 27/12", () => {
+    expect(agendaLiberadaPorDataPreparacao("2026-12-24", "2026-12-24", "2026-12-23")).toBe(true);
+    expect(agendaLiberadaPorDataPreparacao("2026-12-28", "2026-12-29", "2026-12-28")).toBe(true);
+    expect(agendaLiberadaPorDataPreparacao("2026-12-28", "2026-12-24", "2026-12-28")).toBe(false);
+  });
+
+  it("não transforma nota cancelada em nota disponível", () => {
+    const liberada = !agendamentoBloqueiaPreparacao("NOTA CANCELADA") &&
+      agendaLiberadaPorDataPreparacao("2026-12-28", "2026-12-24", "2026-12-23");
+    expect(liberada).toBe(false);
+  });
+});
 
 describe("novos status de agendamento", () => {
   it("Nota cancelada não exige data, bloqueia a Preparação e preserva o veículo", () => {
